@@ -27,6 +27,10 @@
       name: 'かさねてサンモク', lead: 'コップをかぶせて奪い合う三目並べ。', cups: true, max: 2,
       colors: [['', '', '赤'], ['', '', '青']],
       rule: 'コップを3つ、縦・横・斜めのどれかに並べたら勝ち。手持ちを置くか、盤の自分のコップを動かします。大きいコップは、小さいコップの上にかぶせられます。動かしたあとに相手の3つ並びが現れたら、相手の勝ち。同じ局面が3回出たら引き分けです。'
+    },
+    quick: { // ルールも画面も quick.js
+      name: '四方早押し', lead: '画面の四面に分かれて座る、早押し対決。', quick: true, min: 2,
+      rule: '端末を机に置き、四面に1人ずつ座って、自分の色の面をタップします。どのルールも3・2・1のあとにスタートします。パソコンでは W・A・S・D キーでも遊べます。'
     }
   };
 
@@ -76,14 +80,14 @@
   }
 
   // ---- 設定 ----
-  let opt = { humans: 1, level: 1, size: 13, grid: 807 }; // grid 807 = 8×7
-  try { opt = { ...opt, ...JSON.parse(localStorage.getItem('banasobi') || '{}') }; if (opt.v !== 2) Object.assign(opt, { v: 2, grid: 807 }); } catch { /* 初期値で続行 */ }
+  let opt = { humans: 1, level: 1, size: 13, grid: 807, qmode: -1, goal: 5 }; // grid 807 = 8×7
+  try { opt = { ...opt, ...JSON.parse(localStorage.getItem('banasobi') || '{}') }; if (opt.v !== 2) Object.assign(opt, { v: 2, grid: 807 }); if (opt.goal !== 3) opt.goal = 5; } catch { /* 初期値で続行 */ }
 
-  const seg = (key, title, items, now = opt[key]) => `<fieldset><legend>${title}</legend><div class="seg">${items.map(([v, t]) =>
+  const seg = (key, title, items, now = opt[key], cls = '') => `<fieldset><legend>${title}</legend><div class="seg ${cls}">${items.map(([v, t]) =>
     `<label><input type="radio" name="${key}" value="${v}" ${now === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>`;
 
   const gridId = ([w, h]) => w * 100 + h;
-  const people = () => Math.min(opt.humans, GAMES[cur].max || 4);
+  const people = () => Math.max(GAMES[cur].min || 1, Math.min(opt.humans, GAMES[cur].max || 4));
   const boardFor = n => GAMES[cur].board({ n, size: opt.size, grid: [opt.grid / 100 | 0, opt.grid % 100] });
   // 席と手番。order は席の番号を打つ順に並べたもの。
   // 3人以上は必ず2チーム（2対1 / 2対2）で交互に打ち、2対1では1人側が毎回打つ。CPUは1人のときだけ
@@ -94,13 +98,14 @@
 
   function drawSetup() {
     const g = GAMES[cur];
-    const { total, n } = lineup(), [c1, c2] = g.colors.map(c => c[2]);
-    let h = seg('humans', '遊ぶ人', [1, 2, 3, 4].slice(0, g.max || 4).map(n => [n, `${n}人`]), people());
+    const { total, n } = lineup(), [c1, c2] = (g.colors || []).map(c => c[2]);
+    let h = seg('humans', '遊ぶ人', [1, 2, 3, 4].slice((g.min || 1) - 1, g.max || 4).map(n => [n, `${n}人`]), people());
     if (total > people()) h += seg('level', 'CPUの強さ', [[0, 'よわい'], [1, 'ふつう'], [2, 'つよい']]);
+    if (g.quick) h += seg('qmode', 'ルール', [[-1, 'ミックス'], ...QuickGame.RULES.map((r, i) => [i, r.name])], opt.qmode, 'wrap') + seg('goal', '先に何点取ったら優勝？', [3, 5].map(v => [v, `${v}点`]));
     if (g.sizes) h += seg('size', '盤の大きさ', g.sizes.map(s => [s, `${s}×${s}`]));
     if (g.grids) h += seg('grid', '盤の大きさ（横×縦）', g.grids.map(s => [gridId(s), s.join('×')]));
     $('opts').innerHTML = h;
-    if (g.rule) { $('rule').textContent = g.rule; return; }
+    if (g.rule) { $('rule').textContent = (!g.quick ? '' : opt.qmode < 0 ? '4つのルールが順不同で出ます。' : QuickGame.RULES[opt.qmode].how) + g.rule; return; }
     const k = boardFor(n).k;
     $('rule').textContent = `縦・横・斜めのどれかに、先に${k}つ並べたら勝ち。${k === 5 ? '6つ以上並んでも勝ちで、禁じ手はありません。' : ''}`
       + (total === 4 ? 'P1・P3 対 P2・P4 のチーム戦です。' : total === 3 ? `P1・P3 対 P2 のチーム戦です。${c1}の手番はP1とP3が交代で、${c2}の手番は毎回P2が打ちます。` : '');
@@ -117,6 +122,7 @@
   const cancel = () => { clearTimeout(timer); clearTimeout(settle); job++; };
 
   function newMatch() {
+    if (GAMES[cur].quick) return quick.start({ n: people(), goal: opt.goal, only: opt.qmode });
     const { total, n, order } = lineup();
     let humans = 0;
     const g = GAMES[cur], ppl = people();
@@ -309,22 +315,23 @@
     newMatch();
   });
 
+  const quick = QuickGame.create({ root: $('quick'), beep, onSetup: () => openSetup() });
   function openSetup() {
-    cancel(); G = null;
+    cancel(); G = null; quick.stop();
     $('play').hidden = true; $('setup').hidden = false;
     drawSetup();
   }
 
-  // ---- 画面の切り替え（#four, #gomoku, #cups） ----
+  // ---- 画面の切り替え（#four, #gomoku, #cups, #quick） ----
   $('shelf').innerHTML = Object.entries(GAMES).map(([id, g]) => {
     const [w, h, s = ''] = g.demo || [];
     const stones = [...s.matchAll(/(\d+)([rb])/g)].map(m => [+m[1], m[2] === 'r' ? 0 : 1]);
-    return `<a class="game" href="#${id}"><div class="pic">${g.cups ? CupsView.demo() : still(id, { w, h }, stones)}</div><h3>${g.name}</h3><p>${g.lead}</p><p class="who">1〜${g.max || 4}人</p></a>`;
+    return `<a class="game" href="#${id}"><div class="pic">${g.quick ? QuickGame.demo() : g.cups ? CupsView.demo() : still(id, { w, h }, stones)}</div><h3>${g.name}</h3><p>${g.lead}</p><p class="who">${g.min || 1}〜${g.max || 4}人</p></a>`;
   }).join('');
 
   function route() {
     const id = location.hash.slice(1), ok = Object.hasOwn(GAMES, id);
-    cancel(); G = null;
+    cancel(); G = null; quick.stop();
     cur = ok ? id : null;
     $('home').hidden = ok; $('table').hidden = !ok;
     if (ok) { $('gname').textContent = GAMES[id].name; 
