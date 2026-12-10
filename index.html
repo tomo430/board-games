@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>みんなの盤あそび</title>
+<meta name="claude:search" content="1台の端末を囲んで1〜4人で遊べるボードゲーム集。重力つき四目並べ（Four in a Row）と五目並べを収録し、一人のときはCPUと対戦できる。黄色いテーブルに盤とコマを置いたような見た目。">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="1台の端末で1〜4人で遊べるボードゲーム集。Four in a Row と五目並べ。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="home">
+  <header class="hero">
+    <h1>みんなの盤あそび</h1>
+    <p>1台を囲んで1〜4人で。1人のときはCPUが相手をします。</p>
+  </header>
+  <div class="shelf" id="shelf"></div>
+</main>
+
+<main id="table" hidden>
+  <header class="bar">
+    <a class="btn ghost" href="#home">もどる</a>
+    <h2 id="gname"></h2>
+    <button class="btn ghost" id="sound" aria-pressed="true">音あり</button>
+  </header>
+
+  <form id="setup" hidden>
+    <div id="opts"></div>
+    <p id="rule" class="rule"></p>
+    <button class="btn main" type="submit">はじめる</button>
+  </form>
+
+  <section id="play" hidden>
+    <div id="seats" class="seats"></div>
+    <p id="status" class="status" role="status"></p>
+    <div id="board" class="board" tabindex="0" role="application"></div>
+    <div class="tools">
+      <button class="btn main" id="again">最初から</button>
+      <button class="btn" id="change">設定を変える</button>
+    </div>
+  </section>
+</main>
+<script src="js/engine.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
