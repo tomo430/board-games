@@ -1,5 +1,6 @@
 // 画面と進行。ゲームを増やすときは GAMES に項目を足す。
 {
+  const { beep } = Sound;
   const $ = id => document.getElementById(id);
   const U = 40, PAD = 14; // 1マスの大きさ / 盤の縁（SVG単位）
 
@@ -65,19 +66,6 @@
   }
   const svg = (conf, art, cls = '') => `<svg ${cls && `class="${cls}"`} viewBox="0 0 ${dims(conf).join(' ')}" aria-hidden="true">${art}</svg>`;
   const still = (game, conf, stones) => svg(conf, backArt(game, conf) + stones.map(([c, p]) => `<g transform="translate(${at(c, conf.w).join(' ')})">${piece(game, p)}</g>`).join('') + frontArt(game, conf));
-
-  // ---- 効果音 ----
-  let audio, sound = true;
-  function beep(freq, t = .08, delay = 0) {
-    if (!sound) return;
-    try {
-      audio ||= new AudioContext(); audio.resume().catch(() => {});
-      const o = audio.createOscillator(), g = audio.createGain(), s = audio.currentTime + delay;
-      o.type = 'triangle'; o.frequency.value = freq;
-      g.gain.setValueAtTime(.16, s); g.gain.exponentialRampToValueAtTime(.001, s + t);
-      o.connect(g).connect(audio.destination); o.start(s); o.stop(s + t);
-    } catch { /* 音が出なくても遊べる */ }
-  }
 
   // ---- 設定 ----
   let opt = { humans: 1, level: 1, size: 13, grid: 807, qmode: -1, goal: 5 }; // grid 807 = 8×7
@@ -305,7 +293,7 @@
   $('again').addEventListener('click', newRound);
   $('change').addEventListener('click', openSetup);
   $('sound').addEventListener('click', () => {
-    sound = !sound;
+    const sound = Sound.toggle();
     $('sound').textContent = sound ? '音あり' : '音なし';
     $('sound').setAttribute('aria-pressed', sound);
   });
@@ -315,7 +303,7 @@
     newMatch();
   });
 
-  const quick = QuickGame.create({ root: $('quick'), beep, onSetup: () => openSetup() });
+  const quick = QuickGame.create({ root: $('quick'), sound: Sound, onSetup: () => openSetup() });
   function openSetup() {
     cancel(); G = null; quick.stop();
     $('play').hidden = true; $('setup').hidden = false;

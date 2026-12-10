@@ -28,6 +28,7 @@ Settings → Pages → Source を「Deploy from a branch」、Branch を `main` 
 - `js/cups.js`：かさねてサンモクのルールとCPU
 - `js/cups-view.js`：かさねてサンモクの盤と操作
 - `js/quick.js`（体内時計の邪魔もここ）：四方早押しのルールと画面
+- `js/sound.js`：効果音
 - `js/app.js`：画面と進行。ゲームは `GAMES` に追加
 - `css/style.css`：見た目
 - `test/engine.test.js`：`node test/engine.test.js`

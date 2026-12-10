@@ -27,11 +27,11 @@
     { id: 'reflex', name: '反射神経', how: '真ん中に赤い星が出たら押します。いつ出るかは毎回変わります。全員が1回ずつ押し、出た後に押した人の速い順で順位が決まります。1位が得点で、出る前に押した人はアウト。', text: () => '赤い星が出たらタップ！' }
   ];
 
-  // ctx: { root, beep, onSetup }
-  function create({ root, beep, onSetup }) {
+  // ctx: { root, sound, onSetup }
+  function create({ root, sound: { beep, hush }, onSetup }) {
     let n, goalScore, only, pads = [], stage, big, score, alive, rule, g, phase = 'off', t0 = 0, guard = 0, trick = 0, bag = [], seen, timers = [], raf = 0;
     const after = (ms, f) => timers.push(setTimeout(f, ms));
-    const clear = () => { timers.forEach(clearTimeout); timers = []; cancelAnimationFrame(raf); };
+    const clear = () => { timers.forEach(clearTimeout); timers = []; cancelAnimationFrame(raf); hush(); };
     const set = (el, t) => { if (el.textContent !== t) el.textContent = t; };
     const tell = (i, t) => set(pads[i].tx, t);
     const all = f => pads.forEach((_, i) => f(i));
@@ -43,18 +43,19 @@
       set(pads[i].num, String(score[i]));
     }
     const pop = el => { if (!matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate([{ transform: 'scale(2.2)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' }); };
+    // 対戦中に初めて出る文字で待たされないよう、文字の形を先に読み込む
+    const fonts = () => document.fonts?.load('20px "Dela Gothic One"', '0123456789P点秒個の勝ち！優勝同着時間切れ全員アウト位なしタップでスート数かぞえ体内時計連打反射神経').catch(() => {});
     function start(o) {
+      fonts();
       ({ n, goal: goalScore, only } = o);
       score = Array(n).fill(0); bag = []; seen = new Set();
       root.innerHTML = SIDES[n].map((s, i) =>
         `<button type="button" tabindex="-1" class="pad ${s}" data-i="${i}" style="--c:${COLORS[i]}"><span class="in"><span class="sc"><i>P${i + 1}</i><svg class="stars" viewBox="0 0 ${goalScore * 25} 24" style="--k:${goalScore}" role="img">${Array.from({ length: goalScore }, (_, k) => `<g transform="translate(${k * 25 + .5} 0)"><path d="${STAR}"/></g>`).join('')}</svg></span><span class="tx"></span></span></button>`).join('')
-        + `<div class="stage"><svg viewBox="0 0 200 200" aria-hidden="true">
-            <circle class="disc" cx="100" cy="100" r="94"/>
-            <g class="l count">${DOTS.map(([x, y]) => `<circle class="dot" cx="${x}" cy="${y}" r="13"/>`).join('')}</g>
-            <g class="l time"><circle cx="100" cy="100" r="52"/><path d="M100 66V100L122 114"/></g>
-            <g class="l reflex"><path d="${STAR}" transform="translate(100 102) scale(6.2) translate(-12 -12)"/></g>
-            <g class="l mash"><circle class="pie" cx="100" cy="100" r="35"/></g>
-          </svg><div class="big"><span></span><span></span></div><div class="pts">${SIDES[n].map((s, i) => `<span class="${s}" style="color:${COLORS[i]}"><i>P${i + 1}</i><b>0</b>点</span>`).join('')}</div><div class="over"><b></b><button type="button" class="btn main" data-do="again">もう一度</button><button type="button" class="btn" data-do="setup">設定を変える</button></div></div>
+        + `<div class="stage"><div class="disc"></div>
+            <svg class="l count" viewBox="0 0 200 200" aria-hidden="true">${DOTS.map(([x, y]) => `<circle class="dot" cx="${x}" cy="${y}" r="13"/>`).join('')}</svg>
+            <svg class="l time" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="52"/><path d="M100 66V100L122 114"/></svg>
+            <svg class="l reflex" viewBox="0 0 200 200" aria-hidden="true"><path d="${STAR}" transform="translate(100 102) scale(6.2) translate(-12 -12)"/></svg>
+            <div class="l mash"><div class="pie"><span class="r"><i></i></span><span class="l2"><i></i></span><b></b></div></div><div class="big"><span></span><span></span></div><div class="pts">${SIDES[n].map((s, i) => `<span class="${s}" style="color:${COLORS[i]}"><i>P${i + 1}</i><b>0</b>点</span>`).join('')}</div><div class="over"><b></b><button type="button" class="btn main" data-do="again">もう一度</button><button type="button" class="btn" data-do="setup">設定を変える</button></div></div>
           <button type="button" class="btn quit">やめる</button>`;
       pads = [...root.querySelectorAll('.pad')].map((el, i) => ({ el, side: SIDES[n][i], stars: [...el.querySelectorAll('.stars path')], bar: el.querySelector('.stars'), tx: el.querySelector('.tx') }));
       [...root.querySelectorAll('.pts b')].forEach((el, i) => { pads[i].num = el; });
@@ -92,9 +93,10 @@
       after(first ? 2800 : 1700, run);
     }
     function run() {
-      [3, 2, 1].forEach((k, j) => after(j * 1000, () => { say(String(k)); beep(440, .1); })); // この間のタップは無視する
+      [3, 2, 1].forEach((k, j) => { beep(440, .1, j); after(j * 1000, () => say(String(k))); }); // 音は先に予約する // この間のタップは無視する
+      beep(880, .3, 3);
       after(3000, () => {
-        phase = 'run'; t0 = performance.now(); guard = t0 + 350; beep(880, .3);
+        phase = 'run'; t0 = performance.now(); guard = t0 + 350;
         RUN[rule.id]();
       });
     }
@@ -128,7 +130,7 @@
         after(rand(3000, 10000), () => { look('reflex'); live(); });
       },
       mash() {
-        look('mash'); g.hits = Array(n).fill(0); guard = 0;
+        look('mash'); g.hits = Array(n).fill(0); g.draw = false; guard = 0;
         all(i => tell(i, '連打！'));
         after(5000, endMash);
       }
@@ -139,8 +141,9 @@
       let due = t0;
       const wait = () => {
         due += tempo(Math.min(1, (due - t0) / (g.goal * 1000)));
-        after(Math.max(0, due - performance.now()), () => {
-          beep(1250, .05);
+        const ms = Math.max(0, due - performance.now());
+        beep(1250, .05, ms / 1000);
+        after(ms, () => {
           icon.animate([{ transform: 'scale(1.14)', opacity: .55 }, { transform: 'scale(1)', opacity: 1 }], { duration: 220, easing: 'ease-out' });
           wait();
         });
@@ -155,7 +158,11 @@
         return;
       }
       if (phase !== 'run' || !alive[i]) return;
-      if (rule.id === 'mash') { g.hits[i]++; pads[i].tx.textContent = g.hits[i]; return; }
+      if (rule.id === 'mash') { // 数字の書き換えは0.08秒に1回まとめる
+        g.hits[i]++;
+        if (!g.draw) { g.draw = true; after(80, () => { g.draw = false; all(k => { if (g.hits[k]) tell(k, String(g.hits[k])); }); }); }
+        return;
+      }
       if (t < guard) return;
       // 1人1回だけ。正解の前か後かは、ここでは知らせず最後に判定する
       const clock = rule.id === 'time';
@@ -216,7 +223,8 @@
       hit(+el.dataset.i, e.timeStamp);
     });
     function hit(i, t) {
-      pads[i].el.firstChild.animate([{ opacity: .45 }, { opacity: 1 }], 160);
+      const p = pads[i]; // 押した反応。動きは1つ作って使い回す
+      if (p.flash) { p.flash.currentTime = 0; p.flash.play(); } else p.flash = p.el.firstChild.animate([{ opacity: .45 }, { opacity: 1 }], 160);
       tap(i, t);
     }
     addEventListener('keydown', e => {
