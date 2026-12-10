@@ -1,6 +1,5 @@
 // 画面と進行。ゲームを増やすときは GAMES に項目を足す。
 {
-  const { Board, think } = BoardEngine;
   const $ = id => document.getElementById(id);
   const U = 40, PAD = 14; // 1マスの大きさ / 盤の縁（SVG単位）
 
@@ -23,6 +22,11 @@
       colors: [['#1c1c22', '#000', '黒'], ['#fffdf6', '#a89a7c', '白']], sizes: [13, 15],
       board: s => ({ w: s.size, h: s.size, k: 5 }),
       demo: [9, 9, '40r30b31r39b41r42b50r49b22r32b48r58b59r51b']
+    },
+    cups: { // ルールは cups.js、盤の表示と操作は cups-view.js
+      name: 'かさねてサンモク', lead: 'コップをかぶせて奪い合う三目並べ。', cups: true, max: 2,
+      colors: [['', '', '赤'], ['', '', '青']],
+      rule: 'コップを3つ、縦・横・斜めのどれかに並べたら勝ち。手持ちを置くか、盤の自分のコップを動かします。大きいコップは、小さいコップの上にかぶせられます。動かしたあとに相手の3つ並びが現れたら、相手の勝ち。同じ局面が3回出たら引き分けです。'
     }
   };
 
@@ -30,6 +34,7 @@
   const at = (c, w) => [PAD + (c % w + .5) * U, PAD + ((c / w | 0) + .5) * U];
   const piece = (game, i) => {
     const g = GAMES[game], [fill, ink] = g.colors[i];
+    if (g.cups) return CupsView.icon(i);
     if (g.carved) {
       const [deep, d] = CARVE[i];
       return `<circle r="18" fill="${deep}"/><circle r="16.4" cy="-.8" fill="${fill}"/><circle r="12.6" fill="${deep}" fill-opacity=".28"/><path d="${d}" fill="#fff" fill-opacity=".45" transform="translate(0 1.1)"/><path d="${d}" fill="${deep}"/>`;
@@ -78,22 +83,24 @@
     `<label><input type="radio" name="${key}" value="${v}" ${now === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>`;
 
   const gridId = ([w, h]) => w * 100 + h;
+  const people = () => Math.min(opt.humans, GAMES[cur].max || 4);
   const boardFor = n => GAMES[cur].board({ n, size: opt.size, grid: [opt.grid / 100 | 0, opt.grid % 100] });
   // 席と手番。order は席の番号を打つ順に並べたもの。
   // 3人以上は必ず2チーム（2対1 / 2対2）で交互に打ち、2対1では1人側が毎回打つ。CPUは1人のときだけ
   function lineup() {
-    const total = Math.max(2, opt.humans);
+    const total = Math.max(2, people());
     return { total, n: 2, order: total === 3 ? [0, 1, 2, 1] : [...Array(total).keys()] };
   }
 
   function drawSetup() {
     const g = GAMES[cur];
     const { total, n } = lineup(), [c1, c2] = g.colors.map(c => c[2]);
-    let h = seg('humans', '遊ぶ人', [[1, '1人'], [2, '2人'], [3, '3人'], [4, '4人']]);
-    if (total > opt.humans) h += seg('level', 'CPUの強さ', [[0, 'よわい'], [1, 'ふつう'], [2, 'つよい']]);
+    let h = seg('humans', '遊ぶ人', [1, 2, 3, 4].slice(0, g.max || 4).map(n => [n, `${n}人`]), people());
+    if (total > people()) h += seg('level', 'CPUの強さ', [[0, 'よわい'], [1, 'ふつう'], [2, 'つよい']]);
     if (g.sizes) h += seg('size', '盤の大きさ', g.sizes.map(s => [s, `${s}×${s}`]));
     if (g.grids) h += seg('grid', '盤の大きさ（横×縦）', g.grids.map(s => [gridId(s), s.join('×')]));
     $('opts').innerHTML = h;
+    if (g.rule) { $('rule').textContent = g.rule; return; }
     const k = boardFor(n).k;
     $('rule').textContent = `縦・横・斜めのどれかに、先に${k}つ並べたら勝ち。${k === 5 ? '6つ以上並んでも勝ちで、禁じ手はありません。' : ''}`
       + (total === 4 ? 'P1・P3 対 P2・P4 のチーム戦です。' : total === 3 ? `P1・P3 対 P2 のチーム戦です。${c1}の手番はP1とP3が交代で、${c2}の手番は毎回P2が打ちます。` : '');
@@ -112,10 +119,12 @@
   function newMatch() {
     const { total, n, order } = lineup();
     let humans = 0;
+    const g = GAMES[cur], ppl = people();
     const seats = Array.from({ length: total }, (_, i) => ({
-      side: i % n, cpu: i >= opt.humans, name: i < opt.humans ? (opt.humans === 1 ? 'あなた' : `P${++humans}`) : 'CPU'
+      side: i % n, cpu: i >= ppl, name: i < ppl ? (ppl === 1 ? 'あなた' : `P${++humans}`) : 'CPU'
     }));
-    G = { n, seats, order, wins: Array(n).fill(0), first: 0, conf: { ...boardFor(n), n, gravity: GAMES[cur].gravity } };
+    G = { n, seats, order, wins: Array(n).fill(0), first: 0, cups: !!g.cups, conf: g.cups ? null : { ...boardFor(n), n, gravity: g.gravity } };
+    $('play').classList.toggle('cups', G.cups);
     $('setup').hidden = true; $('play').hidden = false;
     buildSeats();
     newRound();
@@ -123,8 +132,8 @@
 
   function newRound() {
     cancel();
-    Object.assign(G, { b: new Board(G.conf), hist: [], turn: G.order[G.first], over: false, win: null, aim: -1 });
-    G.cursor = G.conf.gravity ? G.conf.w >> 1 : G.b.size >> 1;
+    Object.assign(G, { b: G.cups ? new CupsEngine.Cups() : new BoardEngine.Board(G.conf), hist: [], turn: G.order[G.first], over: false, win: null, aim: -1 });
+    if (!G.cups) G.cursor = G.conf.gravity ? G.conf.w >> 1 : G.b.size >> 1;
     build(); refresh(); next();
   }
 
@@ -134,10 +143,11 @@
   };
 
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const fallMs = c => !G.conf.gravity || calm.matches ? 0 : 420 + (c / G.conf.w | 0) * 95;
+  const fallMs = c => calm.matches ? 0 : G.cups ? 340 : !G.conf.gravity ? 0 : 420 + (c / G.conf.w | 0) * 95;
 
   // 盤全体を作るのは対局の開始時だけ。着手ではコマを1つ足すだけ
   function build() {
+    if (G.cups) return cupsView.build();
     const { conf, hist } = G, [W, H] = dims(conf);
     $('board').innerHTML = svg(conf, backArt(cur, conf)) + '<div class="pieces"></div>' + (conf.gravity ? svg(conf, frontArt(cur, conf), 'layer') : '') + svg(conf, '<g class="rings"></g><g class="ghost-layer"></g>', 'layer');
     $('board').style.width = `min(100%, max(280px, calc((100vh - 270px) * ${W / H})))`;
@@ -153,14 +163,15 @@
     $('board').querySelector('.pieces').append(el);
   }
   function rings() {
+    if (G.cups) return cupsView.rings();
     const ring = (c, art) => `<g transform="translate(${at(c, G.conf.w).join(' ')})" fill="none">${art}</g>`;
     const last = G.hist[G.hist.length - 1], light = G.conf.gravity; // 白い盤では濃い輪にする
     $('board').querySelector('.rings').innerHTML = G.win ? G.win.map(c => ring(c, light ? '<circle r="18" stroke="#1b2350" stroke-width="7"/><circle r="18" stroke="#ffcb3d" stroke-width="3.5"/>' : '<circle r="17.5" stroke="#ffcb3d" stroke-width="5"/><circle r="20" stroke="#1b2350" stroke-width="1.5"/>')).join('')
       : last ? ring(last.c, `<circle r="17.5" stroke="${light ? '#1b2350' : '#e5402a'}" stroke-width="2.5"/>`) : '';
   }
   function buildSeats() { // 席は対戦の開始時に1回だけ作る
-    $('seats').innerHTML = G.seats.map(s =>
-      `<div class="seat"><svg viewBox="-20 -20 40 40" aria-hidden="true">${piece(cur, s.side)}</svg><span><b>${s.name}</b><span class="w"></span></span></div>`).join('');
+    $('seats').innerHTML = G.seats.map((s, i) =>
+      `<div class="seat"><svg viewBox="-20 -20 40 40" aria-hidden="true">${piece(cur, s.side)}</svg><span><b>${s.name}</b><span class="w"></span></span>${G.cups ? cupsView.stock(s.side, i) : ''}</div>`).join('');
   }
   function refresh() { // 変わったところだけ書き換える
     [...$('seats').children].forEach((el, i) => {
@@ -171,21 +182,33 @@
     const label = G.over ? 'もう一度' : '最初から';
     if ($('again').textContent !== label) $('again').textContent = label;
     $('status').classList.toggle('end', G.over);
+    if (G.cups) cupsView.refresh();
   }
 
   // CPUは別スレッドで考える。使えない環境（ファイルを直接開いた場合など）では同じ計算をここで行う
-  let worker = null, asked = null;
-  const local = q => { const b = new Board(q.conf); q.hist.forEach(m => b.place(m.c, m.side)); return think(b, q.side, q.level); };
-  try {
-    worker = new Worker('js/engine.js');
-    worker.onmessage = e => { if (asked && e.data.id === asked.q.id) asked.done(e.data.c); };
-    worker.onerror = e => { e.preventDefault(); worker = null; if (asked && asked.q.id === job) asked.done(local(asked.q)); };
-  } catch { worker = null; }
+  const workers = {}; // ゲームごとの思考ファイルを、必要になったときに1度だけ読み込む
+  let asked = null;
+  const answer = (id, c) => { if (asked && id === asked.q.id) asked.done(c); };
+  function local(q) {
+    const b = q.conf ? new BoardEngine.Board(q.conf) : new CupsEngine.Cups();
+    q.hist.forEach(m => b.place(m.c, m.side));
+    return (q.conf ? BoardEngine : CupsEngine).think(b, q.side, q.level);
+  }
+  function workerFor(file) {
+    if (file in workers) return workers[file];
+    try {
+      const w = workers[file] = new Worker(file);
+      w.onmessage = e => answer(e.data.id, e.data.c);
+      w.onerror = e => { e.preventDefault(); workers[file] = null; if (asked && asked.q.id === job) asked.done(local(asked.q)); };
+    } catch { workers[file] = null; }
+    return workers[file];
+  }
   function ask(side, wait) {
     const id = ++job, at = Date.now() + wait, q = { id, conf: G.conf, hist: G.hist.map(m => ({ c: m.c, side: m.side })), side, level: opt.level };
     const done = c => { if (id === job) timer = setTimeout(() => play(c), Math.max(0, at - Date.now())); };
     asked = { q, done };
-    if (worker) worker.postMessage(q); else timer = setTimeout(() => done(local(q)), wait);
+    const w = workerFor(G.cups ? 'js/cups.js' : 'js/engine.js');
+    if (w) w.postMessage(q); else timer = setTimeout(() => done(local(q)), wait);
   }
 
   function next(ms = 0) {
@@ -197,15 +220,15 @@
 
   function play(c) {
     const seat = G.turn, side = G.seats[seat].side;
-    const won = G.b.place(c, side), ms = fallMs(c), land = ms * .0007;
+    const res = G.b.place(c, side), ms = fallMs(c), land = ms * .0007;
+    const champ = G.cups ? res : res ? side : -1; // 勝者。決まらなければ -1
     G.hist.push({ c, side, seat }); G.aim = -1;
-    showGhost(-1); addPiece(c, side, ms);
-    beep(G.conf.gravity ? 220 : 520, .09, land);
+    if (G.cups) cupsView.move(c, ms); else { showGhost(-1); addPiece(c, side, ms); }
+    beep(G.cups ? 300 : G.conf.gravity ? 220 : 520, .09, land);
     clearTimeout(settle);
-    if (won || G.b.full) {
-      const champ = won ? side : -1;
+    if (champ >= 0 || G.b.full) {
       G.over = true;
-      G.win = won ? G.b.winningCells(side) : null;
+      G.win = champ >= 0 ? G.b.winningCells(champ) : null;
       if (champ >= 0) G.wins[champ]++;
       G.first = (G.first + 1) % G.order.length; // 先手は毎回交代
       $('board').classList.add('wait');
@@ -214,6 +237,7 @@
         rings(); refresh();
         if (champ >= 0) [523, 659, 784].forEach((f, i) => beep(f, .25, i * .12));
         $('status').textContent = champ < 0 ? '引き分け' : `${label(champ)}の勝ち`;
+        if (champ >= 0 && champ !== side) $('status').insertAdjacentHTML('beforeend', '<small>コップの下から3つ並びが現れました</small>');
       }, ms);
       return;
     }
@@ -231,6 +255,7 @@
     layer.innerHTML = `<g transform="translate(${x} ${y})" pointer-events="none"><g opacity=".6">${piece(cur, side)}</g><circle r="19" fill="none" stroke="#1b2350" stroke-width="2.5" stroke-dasharray="5 4"/></g>`;
   }
   const myTurn = () => G && !G.over && !G.seats[G.turn].cpu;
+  const cupsView = CupsView.create({ board: $('board'), seats: $('seats'), game: () => G, myTurn, play });
 
   function cellFrom(e) {
     const r = $('board').getBoundingClientRect(), { w, h } = G.conf;
@@ -244,7 +269,7 @@
   let pointer = 'mouse';
   $('board').addEventListener('pointerdown', e => { pointer = e.pointerType; });
   $('board').addEventListener('click', e => {
-    if (!myTurn()) return;
+    if (!myTurn() || G.cups) return;
     const c = cellFrom(e);
     if (c < 0) return;
     // 指で小さなマスを狙うときは、1回目で仮置き、同じ場所の2回目で確定
@@ -257,7 +282,7 @@
     play(c);
   });
   $('board').addEventListener('keydown', e => {
-    if (!myTurn()) return;
+    if (!myTurn() || G.cups) return;
     const { w, h, gravity } = G.conf, d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     const target = () => gravity ? G.b.drop(G.cursor) : G.cursor;
     if (d) {
@@ -290,11 +315,11 @@
     drawSetup();
   }
 
-  // ---- 画面の切り替え（#four, #gomoku） ----
+  // ---- 画面の切り替え（#four, #gomoku, #cups） ----
   $('shelf').innerHTML = Object.entries(GAMES).map(([id, g]) => {
-    const [w, h, s] = g.demo;
+    const [w, h, s = ''] = g.demo || [];
     const stones = [...s.matchAll(/(\d+)([rb])/g)].map(m => [+m[1], m[2] === 'r' ? 0 : 1]);
-    return `<a class="game" href="#${id}"><div class="pic">${still(id, { w, h }, stones)}</div><h3>${g.name}</h3><p>${g.lead}</p></a>`;
+    return `<a class="game" href="#${id}"><div class="pic">${g.cups ? CupsView.demo() : still(id, { w, h }, stones)}</div><h3>${g.name}</h3><p>${g.lead}</p><p class="who">1〜${g.max || 4}人</p></a>`;
   }).join('');
 
   function route() {
@@ -302,7 +327,11 @@
     cancel(); G = null;
     cur = ok ? id : null;
     $('home').hidden = ok; $('table').hidden = !ok;
-    if (ok) { $('gname').textContent = GAMES[id].name; $('board').setAttribute('aria-label', `${GAMES[id].name}の盤。矢印キーで選び、Enterで置く`); openSetup(); }
+    if (ok) { $('gname').textContent = GAMES[id].name; 
+      const bd = $('board'), c = !!GAMES[id].cups;
+      bd.setAttribute('role', c ? 'group' : 'application'); bd.tabIndex = c ? -1 : 0;
+      bd.setAttribute('aria-label', `${GAMES[id].name}の盤${c ? '' : '。矢印キーで選び、Enterで置く'}`);
+      openSetup(); }
     scrollTo(0, 0);
   }
   addEventListener('hashchange', route);
