@@ -231,3 +231,25 @@ legend{font-weight:800;padding:0;margin-bottom:8px}
 .br[data-p="0"] .spots .o::after,.br[data-p="1"] .spots .e::after{transform:rotate(90deg)}
 @media(hover:hover){.br:not(.wait) .spots button:not(:disabled):hover::after{opacity:.35}}
 .br:not(.wait) .spots button:not(:disabled):focus-visible::after{opacity:.5}
+
+/* 通せんぼ */
+.mz{position:relative;margin:auto;width:min(100%,600px,max(280px,calc(100vh - 350px)))}
+.mz .layer{position:absolute;inset:0;pointer-events:none}
+.mz .cells,.mz .cross{pointer-events:auto}
+.mz .cells button,.mz .cross button{position:absolute;padding:0;border:0;background:none;border-radius:6px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.mz .cells .ok{cursor:pointer}
+.mz .cells .ok::after{content:"";position:absolute;inset:32%;border-radius:50%;background:var(--c);opacity:.55}
+.mz .cross{display:none}
+.mz.wallmode .cross{display:block}
+.mz .cross .ok{cursor:pointer}
+.mz .cross .ok::after{content:"";position:absolute;left:calc(50% - 4px);top:calc(50% - 4px);width:8px;height:8px;border-radius:50%;background:#ffcb3d}
+.mz .walls i,.mz .ghost{position:absolute;border-radius:4px;background:#ffcb3d}
+.mz .ghost{opacity:.55;pointer-events:none;outline:2px solid var(--c)}
+.mz .ghost[hidden]{display:none}
+.mz .pawns i{position:absolute;left:0;top:0;border-radius:50%;transition:transform .3s cubic-bezier(.4,0,.2,1)}
+.modes{display:flex;gap:8px;justify-content:center;margin-top:14px}
+.modes .btn{flex:1;max-width:170px;min-height:54px;gap:6px;padding-inline:6px;touch-action:manipulation}
+.modes .btn[aria-pressed=true]{background:var(--c);border-color:var(--c);color:#fff}
+.modes .btn:disabled{opacity:.4;cursor:default}
+.wh,.wv{display:inline-block;background:currentColor;border-radius:2px}
+.wh{width:20px;height:5px}.wv{width:5px;height:20px}
