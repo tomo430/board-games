@@ -52,6 +52,12 @@
       rule: o => `赤は上から下の辺へ、青は左から右の辺へ進みます。先に着いた方の勝ち。自分の番には「1マス進む」か「壁を1枚置く」のどちらかをします。壁は2マス分の長さで、1人${MazeEngine.WALLS[o.mzsize]}枚まで。相手の道を完全にふさぐ置き方はできません。コマは上下左右に1マスずつ進み、相手のコマがいるマスには入れません。進めず壁もないときはパスです。先手は1戦ごとに入れ替わります。`,
       own: (root, o) => MazeGame.start(root, { n: o.mzsize, humans: people(), level: o.level, onSetup: o.onSetup })
     },
+    spot: { // 遊び方も画面も spot.js
+      name: 'トランプ間違い探し', lead: '覚えて、隠して、1枚だけ変わったのはどれ？', anyone: true, art: SpotGame.demo,
+      opts: [['splv', '難しさ', SpotGame.LEVELS.map((l, i) => [i, `${l.name}<br>${l.n}枚`]), null, 'pics']],
+      rule: o => { const l = SpotGame.LEVELS[o.splv]; return `散らばった${l.n}枚のトランプを${l.sec}秒で覚えます。「覚えた！」で早めに進めることもできます。カーテンが閉まって開くと、1枚だけ別のカードに変わっています。変わったカードをタップしてください。難しいほど、元のカードに似たカードに変わります。`; },
+      own: (root, o) => SpotGame.start(root, { level: o.splv, onSetup: o.onSetup })
+    },
     hilo: { // トランプの共通部品は cards.js、画面は cards-view.js
       name: 'ハイ＆ロー', lead: '次のカードは上か下か。予想してタップ。', anyone: true, art: CardGames.demo.hilo,
       own: (root, o) => CardGames.hilo(root, { layout: o.hllay, onSetup: o.onSetup }),
@@ -93,7 +99,7 @@
   const still = (game, conf, stones) => svg(conf, backArt(game, conf) + stones.map(([c, p]) => `<g transform="translate(${at(c, conf.w).join(' ')})">${piece(game, p)}</g>`).join('') + frontArt(game, conf));
 
   // ---- 設定 ----
-  let opt = { humans: 1, level: 1, size: 13, grid: 807, qmode: -1, goal: 5, hllay: 0, rvsize: 8, rvturn: 0, brsize: 5, mzsize: 7 }; // grid 807 = 8×7
+  let opt = { humans: 1, level: 1, size: 13, grid: 807, qmode: -1, goal: 5, hllay: 0, rvsize: 8, rvturn: 0, brsize: 5, mzsize: 7, splv: 0 }; // grid 807 = 8×7
   try { opt = { ...opt, ...JSON.parse(localStorage.getItem('banasobi') || '{}') }; if (opt.v !== 2) Object.assign(opt, { v: 2, grid: 807 }); if (opt.goal !== 3) opt.goal = 5; } catch { /* 初期値で続行 */ }
 
   const seg = (key, title, items, now = opt[key], cls = '') => `<fieldset><legend>${title}</legend><div class="seg ${cls}">${items.map(([v, t]) =>
@@ -344,7 +350,7 @@
     drawSetup();
   }
 
-  // ---- 画面の切り替え（#four, #gomoku, #cups, #quick, #reversi, #bridge, #maze, #hilo） ----
+  // ---- 画面の切り替え（#four, #gomoku, #cups, #quick, #reversi, #bridge, #maze, #spot, #hilo） ----
   $('shelf').innerHTML = Object.entries(GAMES).map(([id, g]) => {
     const [w, h, s = ''] = g.demo || [];
     const stones = [...s.matchAll(/(\d+)([rb])/g)].map(m => [+m[1], m[2] === 'r' ? 0 : 1]);

@@ -253,3 +253,21 @@ legend{font-weight:800;padding:0;margin-bottom:8px}
 .modes .btn:disabled{opacity:.4;cursor:default}
 .wh,.wv{display:inline-block;background:currentColor;border-radius:2px}
 .wh{width:20px;height:5px}.wv{width:5px;height:20px}
+
+/* トランプ間違い探し */
+.sp{--r:calc(var(--cols)/(var(--rows)*1.22));position:relative;margin:8px auto 0;width:min(100%,680px,calc((100vh - 250px)*var(--r)));aspect-ratio:var(--r);background:#0e5c46;border-radius:18px;overflow:hidden;box-shadow:inset 0 0 0 3px #0a4636}
+.sp .table{position:absolute;inset:3%}
+.sp .pc{position:absolute;width:calc(60%/var(--cols));aspect-ratio:100/140;padding:0;border:0;background:none;transform:translate(-50%,-50%) rotate(var(--a));cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;border-radius:8%}
+.sp .pc::before{content:"";position:absolute;inset:1% 1% -1.5%;border-radius:9%;background:#0003;z-index:-1}
+.sp .pc svg{width:100%;height:100%;display:block}
+.sp .pc.right{outline:4px solid #ffcb3d;outline-offset:2px}
+.sp .pc.wrong{outline:4px solid #e5402a;outline-offset:2px;opacity:.75}
+.sp .curtain{position:absolute;inset:0;display:flex;pointer-events:none}
+.sp .curtain i{flex:1;background:repeating-linear-gradient(90deg,#9b1c2c 0 14px,#7d1423 14px 22px);transition:transform .55s cubic-bezier(.6,0,.3,1)}
+.sp .curtain i:first-child{transform:translateX(-106%)}.sp .curtain i:last-child{transform:translateX(106%)}
+.sp:not(.shut) .curtain{visibility:hidden;transition:visibility 0s .55s}
+.sp.shut .curtain i{transform:none;pointer-events:auto}
+.sp .bar{position:absolute;left:6%;right:6%;bottom:2.2%;height:7px;border-radius:4px;background:#0a4636;overflow:hidden}
+.sp .bar i{position:absolute;inset:0;background:#ffcb3d;transform-origin:left;transform:scaleX(0)}
+@keyframes shrink{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.sp:not(.timing) .bar i{visibility:hidden}
