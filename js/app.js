@@ -32,6 +32,11 @@
     quick: { // ルールも画面も quick.js
       name: '四方早押し', lead: '画面の四面に分かれて座る、早押し対決。', quick: true, min: 2,
       rule: '端末を机に置き、四面に1人ずつ座って、自分の色の面をタップします。どのルールも3・2・1のあとにスタートします。パソコンでは W・A・S・D キーでも遊べます。'
+    },
+    hilo: { // トランプの計算は cards.js、画面は cards-view.js
+      name: 'ハイ＆ロー', lead: '次のカードは上か下か。予想してタップ。', card: true, anyone: true,
+      opts: [['hllay', 'カードの並べ方', CardGames.layouts, null, 'pics']],
+      rule: () => '出ているカードより次が高いか低いかを、声に出して予想します。選んだカードをタップすると、その上に次のカードが出ます。'
     }
   };
 
@@ -68,7 +73,7 @@
   const still = (game, conf, stones) => svg(conf, backArt(game, conf) + stones.map(([c, p]) => `<g transform="translate(${at(c, conf.w).join(' ')})">${piece(game, p)}</g>`).join('') + frontArt(game, conf));
 
   // ---- 設定 ----
-  let opt = { humans: 1, level: 1, size: 13, grid: 807, qmode: -1, goal: 5 }; // grid 807 = 8×7
+  let opt = { humans: 1, level: 1, size: 13, grid: 807, qmode: -1, goal: 5, hllay: 0 }; // grid 807 = 8×7
   try { opt = { ...opt, ...JSON.parse(localStorage.getItem('banasobi') || '{}') }; if (opt.v !== 2) Object.assign(opt, { v: 2, grid: 807 }); if (opt.goal !== 3) opt.goal = 5; } catch { /* 初期値で続行 */ }
 
   const seg = (key, title, items, now = opt[key], cls = '') => `<fieldset><legend>${title}</legend><div class="seg ${cls}">${items.map(([v, t]) =>
@@ -87,12 +92,14 @@
   function drawSetup() {
     const g = GAMES[cur];
     const { total, n } = lineup(), [c1, c2] = (g.colors || []).map(c => c[2]);
-    let h = seg('humans', '遊ぶ人', [1, 2, 3, 4].slice((g.min || 1) - 1, g.max || 4).map(n => [n, `${n}人`]), people());
-    if (total > people()) h += seg('level', 'CPUの強さ', [[0, 'よわい'], [1, 'ふつう'], [2, 'つよい']]);
+    let h = g.anyone ? '' : seg('humans', '遊ぶ人', Array.from({ length: (g.max || 4) - (g.min || 1) + 1 }, (_, i) => i + (g.min || 1)).map(n => [n, `${n}人`]), people());
+    if (total > people() && !g.anyone) h += seg('level', 'CPUの強さ', [[0, 'よわい'], [1, 'ふつう'], [2, 'つよい']]);
     if (g.quick) h += seg('qmode', 'ルール', [[-1, 'ミックス'], ...QuickGame.RULES.map((r, i) => [i, r.name])], opt.qmode, 'wrap') + seg('goal', '先に何点取ったら優勝？', [3, 5].map(v => [v, `${v}点`]));
+    for (const [key, title, items, when, cls] of g.opts || []) if (!when || when(opt)) h += seg(key, title, items, opt[key], cls);
     if (g.sizes) h += seg('size', '盤の大きさ', g.sizes.map(s => [s, `${s}×${s}`]));
     if (g.grids) h += seg('grid', '盤の大きさ（横×縦）', g.grids.map(s => [gridId(s), s.join('×')]));
     $('opts').innerHTML = h;
+    if (g.card) { $('rule').textContent = g.rule(opt); return; }
     if (g.rule) { $('rule').textContent = (!g.quick ? '' : opt.qmode < 0 ? '4つのルールが順不同で出ます。' : QuickGame.RULES[opt.qmode].how) + g.rule; return; }
     const k = boardFor(n).k;
     $('rule').textContent = `縦・横・斜めのどれかに、先に${k}つ並べたら勝ち。${k === 5 ? '6つ以上並んでも勝ちで、禁じ手はありません。' : ''}`
@@ -109,7 +116,14 @@
   let cur = null, G = null, timer = 0, settle = 0, job = 0;
   const cancel = () => { clearTimeout(timer); clearTimeout(settle); job++; };
 
+  let leaveCards = null; // トランプを途中でやめるときに、動きと音の予約を取り消す
+  const stopCards = () => { if (leaveCards) leaveCards(); leaveCards = null; $('cards').hidden = true; };
   function newMatch() {
+    if (GAMES[cur].card) {
+      $('setup').hidden = true; $('cards').hidden = false;
+      leaveCards = CardGames[cur]($('cards'), { layout: opt.hllay, onSetup: () => openSetup() });
+      return;
+    }
     if (GAMES[cur].quick) return quick.start({ n: people(), goal: opt.goal, only: opt.qmode });
     const { total, n, order } = lineup();
     let humans = 0;
@@ -305,21 +319,21 @@
 
   const quick = QuickGame.create({ root: $('quick'), sound: Sound, onSetup: () => openSetup() });
   function openSetup() {
-    cancel(); G = null; quick.stop();
+    cancel(); G = null; quick.stop(); stopCards();
     $('play').hidden = true; $('setup').hidden = false;
     drawSetup();
   }
 
-  // ---- 画面の切り替え（#four, #gomoku, #cups, #quick） ----
+  // ---- 画面の切り替え（#four, #gomoku, #cups, #quick, #hilo） ----
   $('shelf').innerHTML = Object.entries(GAMES).map(([id, g]) => {
     const [w, h, s = ''] = g.demo || [];
     const stones = [...s.matchAll(/(\d+)([rb])/g)].map(m => [+m[1], m[2] === 'r' ? 0 : 1]);
-    return `<a class="game" href="#${id}"><div class="pic">${g.quick ? QuickGame.demo() : g.cups ? CupsView.demo() : still(id, { w, h }, stones)}</div><h3>${g.name}</h3><p>${g.lead}</p><p class="who">${g.min || 1}〜${g.max || 4}人</p></a>`;
+    return `<a class="game" href="#${id}"><div class="pic">${g.card ? CardGames.demo[id]() : g.quick ? QuickGame.demo() : g.cups ? CupsView.demo() : still(id, { w, h }, stones)}</div><h3>${g.name}</h3><p>${g.lead}</p><p class="who">${g.anyone ? '何人でも' : `${g.min || 1}〜${g.max || 4}人`}</p></a>`;
   }).join('');
 
   function route() {
     const id = location.hash.slice(1), ok = Object.hasOwn(GAMES, id);
-    cancel(); G = null; quick.stop();
+    cancel(); G = null; quick.stop(); stopCards();
     cur = ok ? id : null;
     $('home').hidden = ok; $('table').hidden = !ok;
     if (ok) { $('gname').textContent = GAMES[id].name; 

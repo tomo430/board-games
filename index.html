@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>みんなの盤あそび</title>
-<meta name="claude:search" content="1台の端末を囲んで1〜4人で遊べるボードゲーム集。重力つき四目並べ（Four in a Row）、五目並べ、コップをかぶせて奪い合う「かさねてサンモク」、四辺に座って競う「四方早押し」を収録し、一人のときはCPUと対戦できる。黄色いテーブルに盤とコマを置いたような見た目。">
+<meta name="claude:search" content="1台の端末を囲んで1〜4人で遊べるボードゲーム集。重力つき四目並べ（Four in a Row）、五目並べ、コップをかぶせて奪い合う「かさねてサンモク」、四辺に座って競う「四方早押し」、トランプのハイ＆ローを収録し、一人のときはCPUと対戦できる。黄色いテーブルに盤とコマを置いたような見た目。">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="1台の端末で1〜4人で遊べるボードゲーム集。Four in a Row、五目並べ、かさねてサンモク、四方早押し。">
+<meta name="description" content="1台の端末で1〜4人で遊べるボードゲーム集。Four in a Row、五目並べ、かさねてサンモク、四方早押し、ハイ＆ロー。">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -13,7 +13,7 @@
 <main id="home">
   <header class="hero">
     <h1>みんなの盤あそび</h1>
-    <p>1台を囲んで1〜4人で。1人のときはCPUが相手をします。</p>
+    <p>1台をみんなで囲んで。1人のときはCPUが相手をします。</p>
   </header>
   <div class="shelf" id="shelf"></div>
 </main>
@@ -31,6 +31,7 @@
     <button class="btn main" type="submit">はじめる</button>
   </form>
 
+  <section id="cards" hidden></section>
   <section id="play" hidden>
     <div id="seats" class="seats"></div>
     <p id="status" class="status" role="status"></p>
@@ -46,6 +47,8 @@
 <script src="js/engine.js"></script>
 <script src="js/cups.js"></script>
 <script src="js/cups-view.js"></script>
+<script src="js/cards.js"></script>
+<script src="js/cards-view.js"></script>
 <script src="js/quick.js"></script>
 <script src="js/app.js"></script>
 </body>

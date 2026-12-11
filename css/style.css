@@ -18,7 +18,7 @@ main{max-width:1080px;margin:auto;padding:clamp(20px,4vw,48px) max(4vw,14px)}
 .hero p{margin:10px 0 28px}
 .shelf{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
 @media(min-width:600px){.shelf{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(min-width:1000px){.shelf{grid-template-columns:repeat(4,minmax(0,1fr));gap:22px}.game{padding:18px}.game h3{font-size:21px}}
+@media(min-width:1000px){.shelf{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .game{display:flex;flex-direction:column;background:var(--card);color:inherit;text-decoration:none;border-radius:22px;padding:22px;box-shadow:0 8px 0 var(--line);transition:transform .15s}
 .game:hover{transform:translateY(-4px)}
 .game .pic{display:grid;align-items:center;flex:1}
@@ -167,3 +167,27 @@ legend{font-weight:800;padding:0;margin-bottom:8px}
 .pad.rank .tx{font-size:max(17px,calc(var(--d)*.2))}
 #quick .pad{contain:layout style}
 #quick .stage{contain:layout style}
+
+/* トランプ */
+
+.card{position:relative;width:var(--w);aspect-ratio:92/132;border-radius:calc(var(--w)*.13);background:#fffaf0;color:#1b2350;box-shadow:0 0 0 1px #1b235040,0 2px 3px #0003;flex:none}
+.card.red{color:#d92f1c}
+.card b{position:absolute;left:9%;top:4%;font-weight:800;font-size:calc(var(--w)*.36);line-height:1.1}
+.card svg{position:absolute;right:9%;bottom:8%;width:58%;fill:currentColor}
+.card.back{background:#2f3c86;box-shadow:0 0 0 1px #1b235040,inset 0 0 0 calc(var(--w)*.08) #fffaf0,0 2px 3px #0003}
+.card.back svg{visibility:hidden}
+.card.back::after{content:"";position:absolute;inset:33% 30%;border:calc(var(--w)*.045) solid #ffcb3d;transform:rotate(45deg)}
+.pics span{padding:10px 4px;font-size:14px;align-content:center;gap:4px}
+.plan{width:52px;fill:currentColor}
+.piles{display:grid;gap:10px;margin:8px 0 4px}
+.piles>div{display:flex;justify-content:center;gap:clamp(10px,3vw,22px)}
+.pile{--w:min(28vw,210px,36vh);position:relative;padding:0;border:0;background:none;color:inherit;font:800 15px/24px "M PLUS Rounded 1c",sans-serif;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.rows2 .pile{--w:min(38vw,210px,calc((100vh - 290px)/2.95))}
+.rows3 .pile{--w:min(28vw,190px,calc((100vh - 320px)/4.4))}
+
+.pile .card+.card{position:absolute;left:0;top:0}
+.pile i{display:block;height:24px;margin-top:5px;font-style:normal}
+.pile.last .card{box-shadow:0 0 0 4px #1b2350}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .pile.last .card{box-shadow:0 0 0 4px #ffcb3d}}
+:root[data-theme=dark] .pile.last .card{box-shadow:0 0 0 4px #ffcb3d}
+.btn,.seg input{-webkit-tap-highlight-color:transparent}
