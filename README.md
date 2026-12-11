@@ -7,6 +7,7 @@
 - **かさねてサンモク**：大きいコップを小さいコップにかぶせられる三目並べ（1〜2人）
 - **四方早押し**：画面の四面に1人ずつ座る早押し対決（2〜4人）
 - **くるくるリバーシ**：1手ごとに、盤の輪が1マスずつ回るリバーシ。6×6 / 8×8 / 10×10、右・左・交互・なし（1〜2人）
+- **はしわたし**：点と点の間に棒を置き、先に向こう岸までつないだら勝ち。赤は上→下、青は左→右。棒は交差できない。小 / 中 / 大（1〜2人）
 - **ハイ＆ロー**：次のカードが上か下かを声で予想し、タップした場所に次のカードを出す。並べ方は3種類（何人でも）
 
 ## ルール
@@ -32,6 +33,8 @@ Settings → Pages → Source を「Deploy from a branch」、Branch を `main` 
 - `js/quick.js`（体内時計の邪魔もここ）：四方早押しのルールと画面
 - `js/reversi.js`：くるくるリバーシのルールとCPU
 - `js/reversi-view.js`：くるくるリバーシの画面
+- `js/bridge.js`：はしわたしのルールとCPU
+- `js/bridge-view.js`：はしわたしの画面
 - `js/cards.js`：トランプの共通部品
 - `js/cards-view.js`：ハイ＆ローの画面
 - `js/sound.js`：効果音
@@ -40,4 +43,5 @@ Settings → Pages → Source を「Deploy from a branch」、Branch を `main` 
 - `test/engine.test.js`：`node test/engine.test.js`
 - `test/cups.test.js`：`node test/cups.test.js`
 - `test/reversi.test.js`：`node test/reversi.test.js`
+- `test/bridge.test.js`：`node test/bridge.test.js`
 - `test/cards.test.js`：`node test/cards.test.js`

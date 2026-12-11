@@ -40,6 +40,12 @@
         + (o.rvturn === 3 ? '盤は回りません。' : `裏返した後、同じ色のマスでつながった四角い輪ごとに、石が1マスずつ${['右回りに', '左回りに', '右回り・左回りの順で交互に'][o.rvturn]}動きます。`),
       own: (root, o) => ReversiGame.start(root, { n: o.rvsize, turn: o.rvturn, humans: people(), level: o.level, onSetup: o.onSetup })
     },
+    bridge: { // ルールとCPUは bridge.js、画面は bridge-view.js
+      name: 'はしわたし', lead: '棒をつないで、先に向こう岸まで渡ろう。', max: 2, art: BridgeGame.demo,
+      opts: [['brsize', '盤の大きさ', [[4, '小'], [5, '中'], [7, '大']]]],
+      rule: () => '赤は赤い点どうしをつないで上から下へ、青は青い点どうしをつないで左から右へ渡ります。自分の番に、点と点の間（1辺の長さ）に棒を1本置きます。空いていればどこでも置けます。棒は交差できないので、置いた棒で相手の道をふさげます。先に向こう岸までつながった方の勝ち。引き分けはありません。先手は1戦ごとに入れ替わります。',
+      own: (root, o) => BridgeGame.start(root, { k: o.brsize, humans: people(), level: o.level, onSetup: o.onSetup })
+    },
     hilo: { // トランプの共通部品は cards.js、画面は cards-view.js
       name: 'ハイ＆ロー', lead: '次のカードは上か下か。予想してタップ。', anyone: true, art: CardGames.demo.hilo,
       own: (root, o) => CardGames.hilo(root, { layout: o.hllay, onSetup: o.onSetup }),
@@ -81,7 +87,7 @@
   const still = (game, conf, stones) => svg(conf, backArt(game, conf) + stones.map(([c, p]) => `<g transform="translate(${at(c, conf.w).join(' ')})">${piece(game, p)}</g>`).join('') + frontArt(game, conf));
 
   // ---- 設定 ----
-  let opt = { humans: 1, level: 1, size: 13, grid: 807, qmode: -1, goal: 5, hllay: 0, rvsize: 8, rvturn: 0 }; // grid 807 = 8×7
+  let opt = { humans: 1, level: 1, size: 13, grid: 807, qmode: -1, goal: 5, hllay: 0, rvsize: 8, rvturn: 0, brsize: 5 }; // grid 807 = 8×7
   try { opt = { ...opt, ...JSON.parse(localStorage.getItem('banasobi') || '{}') }; if (opt.v !== 2) Object.assign(opt, { v: 2, grid: 807 }); if (opt.goal !== 3) opt.goal = 5; } catch { /* 初期値で続行 */ }
 
   const seg = (key, title, items, now = opt[key], cls = '') => `<fieldset><legend>${title}</legend><div class="seg ${cls}">${items.map(([v, t]) =>
@@ -332,7 +338,7 @@
     drawSetup();
   }
 
-  // ---- 画面の切り替え（#four, #gomoku, #cups, #quick, #reversi, #hilo） ----
+  // ---- 画面の切り替え（#four, #gomoku, #cups, #quick, #reversi, #bridge, #hilo） ----
   $('shelf').innerHTML = Object.entries(GAMES).map(([id, g]) => {
     const [w, h, s = ''] = g.demo || [];
     const stones = [...s.matchAll(/(\d+)([rb])/g)].map(m => [+m[1], m[2] === 'r' ? 0 : 1]);
