@@ -271,3 +271,8 @@ legend{font-weight:800;padding:0;margin-bottom:8px}
 .sp .bar i{position:absolute;inset:0;background:#ffcb3d;transform-origin:left;transform:scaleX(0)}
 @keyframes shrink{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 .sp:not(.timing) .bar i{visibility:hidden}
+
+/* ホームのQRコード */
+.titlebar{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.qr{flex:none;display:block;line-height:0}
+.qr svg{width:clamp(76px,18vw,112px);border-radius:8px;box-shadow:0 0 0 3px #fff,0 3px 0 3px var(--line)}
