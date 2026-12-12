@@ -41,3 +41,12 @@ console.log('ok');
   b = mk(5); [0, 1, 3, 4].forEach(c => b.place(c, 0)); assert.strictEqual(b.place(2, 0), 1);
   b = mk(4); [0, 1].forEach(c => b.place(c, 0)); assert(b.suicide(2, 0) && !b.moves(0, 99).some(m => m.c === 2)); // CPUは自分から負けない
 }
+{ // 特殊ルール：重力反転。反転後もコマが浮かず、取り消すと元に戻る
+  for (let g = 0; g < 200; g++) {
+    const b = new Board({ w: 7, h: 6, k: 4, n: 2, gravity: true, flip: 5 }), hist = []; let p = 0;
+    while (!b.full) { const free = [...Array(7).keys()].map(x => b.drop(x)).filter(c => c >= 0); const c = free[Math.random() * free.length | 0]; hist.push(c); if (b.place(c, p)) break; p ^= 1; }
+    for (let x = 0; x < 7; x++) { let seen = false; for (let y = 0; y < 6; y++) { if (b.cells[y * 7 + x] >= 0) seen = true; else assert(!seen); } }
+    while (hist.length) b.remove(hist.pop());
+    assert(b.cells.every(v => v < 0) && b.cnt.every(v => v === 0));
+  }
+}

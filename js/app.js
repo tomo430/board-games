@@ -15,7 +15,8 @@
       name: 'Four in a Row', lead: '列を選んでコマを落とす、重力つきの四目並べ。', gravity: true, carved: true,
       colors: [['#d92f1c', '#fff', '赤'], ['#1761b8', '#fff', '青']],
       grids: [[6, 5], [7, 6], [8, 7], [9, 7], [10, 8]],
-      board: s => { const [w, h] = s.grid; return { w, h, k: 4 }; },
+      opts: [['fsp', '特殊ルール', [[0, 'なし'], [1, '重力反転']]], ['fev', '反転の間隔', [[4, '4手ごと'], [5, '5手ごと'], [7, '7手ごと']], o => o.fsp === 1]],
+      board: s => { const [w, h] = s.grid; return { w, h, k: 4, flip: s.fsp === 1 ? s.fev : 0 }; },
       demo: [7, 6, '35r36b37r38b28b29r30b31r21r22r23b24b15r17r39b']
     },
     gomoku: {
@@ -112,7 +113,7 @@
   const still = (game, conf, stones) => svg(conf, backArt(game, conf) + stones.map(([c, p]) => `<g transform="translate(${at(c, conf.w).join(' ')})">${piece(game, p)}</g>`).join('') + frontArt(game, conf));
 
   // ---- 設定 ----
-  let opt = { humans: 1, level: 1, size: 13, grid: 807, qmode: -1, goal: 5, hllay: 0, rvsize: 8, rvturn: 0, brsize: 5, mzsize: 7, splv: 0, hdn: 15, mmsize: 1, gk: 5, gsp: 0 }; // grid 807 = 8×7
+  let opt = { humans: 1, level: 1, size: 13, grid: 807, qmode: -1, goal: 5, hllay: 0, rvsize: 8, rvturn: 0, brsize: 5, mzsize: 7, splv: 0, hdn: 15, mmsize: 1, gk: 5, gsp: 0, fsp: 0, fev: 5 }; // grid 807 = 8×7
   try { opt = { ...opt, ...JSON.parse(localStorage.getItem('banasobi') || '{}') }; if (opt.v !== 2) Object.assign(opt, { v: 2, grid: 807 }); if (opt.goal !== 3) opt.goal = 5; if (!(opt.mmsize >= 0 && opt.mmsize <= 2)) opt.mmsize = 1; } catch { /* 初期値で続行 */ }
 
   const seg = (key, title, items, now = opt[key], cls = '') => `<fieldset><legend>${title}</legend><div class="seg ${cls}">${items.map(([v, t]) =>
@@ -120,7 +121,7 @@
 
   const gridId = ([w, h]) => w * 100 + h;
   const people = () => Math.max(GAMES[cur].min || 1, Math.min(opt.humans, GAMES[cur].max || 4));
-  const boardFor = n => GAMES[cur].board({ n, gk: opt.gk, gsp: opt.gsp, size: opt.size, grid: [opt.grid / 100 | 0, opt.grid % 100] });
+  const boardFor = n => GAMES[cur].board({ n, gk: opt.gk, gsp: opt.gsp, fsp: opt.fsp, fev: opt.fev, size: opt.size, grid: [opt.grid / 100 | 0, opt.grid % 100] });
   // 席と手番。order は席の番号を打つ順に並べたもの。
   // 3人以上は必ず2チーム（2対1 / 2対2）で交互に打ち、2対1では1人側が毎回打つ。CPUは1人のときだけ
   function lineup() {
@@ -141,8 +142,9 @@
     if (cur === 'gomoku') $('gname').textContent = opt.gk === 4 ? '四目並べ' : '五目並べ';
     if (g.own) { $('rule').textContent = g.rule(opt); return; }
     if (g.rule) { $('rule').textContent = (!g.quick ? '' : opt.qmode < 0 ? '4つのルールが順不同で出ます。' : QuickGame.RULES[opt.qmode].how) + g.rule; return; }
-    const { k, three } = boardFor(n);
+    const { k, three, flip } = boardFor(n);
     $('rule').textContent = `縦・横・斜めのどれかに、先に${k}つ並べたら勝ち。${k === 5 ? '6つ以上並んでも勝ちで、禁じ手はありません。' : cur === 'gomoku' ? '5つ以上並んでも勝ちです。' : ''}`
+      + (flip ? `【特殊ルール】${flip}手ごとに盤が上下ひっくり返り、全部のコマが反対側へ落ち直します。反転で4つそろったらその人の勝ち、両方そろったら引き分けです。` : '')
       + (three ? `【特殊ルール】自分の石が縦・横・斜めに3つ以上つながったら、その場で負け（${k}つ並べて勝つときは除く）。${k === 4 ? '●●・●' : '●●・●●'} のようにすき間をあけておき、最後に埋めて${k}つにしましょう。` : '')
       + (total === 4 ? 'P1・P3 対 P2・P4 のチーム戦です。' : total === 3 ? `P1・P3 対 P2 のチーム戦です。${c1}の手番はP1とP3が交代で、${c2}の手番は毎回P2が打ちます。` : '');
   }
@@ -155,7 +157,8 @@
 
   // ---- 対局 ----
   let cur = null, G = null, timer = 0, settle = 0, job = 0;
-  const cancel = () => { clearTimeout(timer); clearTimeout(settle); job++; };
+  let flips = []; // 重力反転の演出の予約
+  const cancel = () => { clearTimeout(timer); clearTimeout(settle); flips.forEach(clearTimeout); flips = []; $('board').classList.remove('tv'); job++; };
 
   let leaveCards = null; // 専用の画面を持つゲームを途中でやめるときに、動きと音の予約を取り消す
   const stopCards = () => { if (leaveCards) leaveCards(); leaveCards = null; $('cards').hidden = true; };
@@ -181,7 +184,7 @@
 
   function newRound() {
     cancel();
-    Object.assign(G, { b: G.cups ? new CupsEngine.Cups() : new BoardEngine.Board(G.conf), hist: [], turn: G.order[G.first], over: false, win: null, aim: -1 });
+    Object.assign(G, { b: G.cups ? new CupsEngine.Cups() : new BoardEngine.Board(G.conf), hist: [], turn: G.order[G.first], over: false, win: null, aim: -1, lastAt: -1, busy: false });
     if (!G.cups) G.cursor = G.conf.gravity ? G.conf.w >> 1 : G.b.size >> 1;
     build(); refresh(); next();
   }
@@ -200,7 +203,7 @@
     const { conf, hist } = G, [W, H] = dims(conf);
     $('board').innerHTML = svg(conf, backArt(cur, conf)) + '<div class="pieces"></div>' + (conf.gravity ? svg(conf, frontArt(cur, conf), 'layer') : '') + svg(conf, '<g class="rings"></g><g class="ghost-layer"></g>', 'layer');
     $('board').style.width = `min(100%, max(280px, calc((100vh - 270px) * ${W / H})))`;
-    hist.forEach(m => addPiece(m.c, m.side));
+    G.pcs = new Map(); G.b.cells.forEach((q, c) => { if (q >= 0) addPiece(c, q); }); // 反転があるので、手順ではなく今の盤から並べる
     rings();
   }
   function addPiece(c, side, ms = -1) {
@@ -209,12 +212,12 @@
     el.style.cssText = `left:${(x - U / 2) / W * 100}%;top:${(y - U / 2) / H * 100}%;width:${U / W * 100}%;--d:${-((c / G.conf.w | 0) + 1.4) * 100}%;--t:${ms}ms`;
     el.innerHTML = `<svg viewBox="-20 -20 40 40" aria-hidden="true">${piece(cur, side)}</svg>`;
     el.addEventListener('animationend', () => el.classList.remove('fall', 'pop'), { once: true });
-    $('board').querySelector('.pieces').append(el);
+    $('board').querySelector('.pieces').append(el); G.pcs.set(c, el);
   }
   function rings() {
     if (G.cups) return cupsView.rings();
     const ring = (c, art) => `<g transform="translate(${at(c, G.conf.w).join(' ')})" fill="none">${art}</g>`;
-    const last = G.hist[G.hist.length - 1], light = G.conf.gravity; // 白い盤では濃い輪にする
+    const last = G.hist.length ? { c: G.lastAt } : null, light = G.conf.gravity; // 白い盤では濃い輪にする
     $('board').querySelector('.rings').innerHTML = G.win ? G.win.map(c => ring(c, light ? '<circle r="18" stroke="#1b2350" stroke-width="7"/><circle r="18" stroke="#ffcb3d" stroke-width="3.5"/>' : '<circle r="17.5" stroke="#ffcb3d" stroke-width="5"/><circle r="20" stroke="#1b2350" stroke-width="1.5"/>')).join('')
       : last ? ring(last.c, `<circle r="17.5" stroke="${light ? '#1b2350' : '#e5402a'}" stroke-width="2.5"/>`) : '';
   }
@@ -264,21 +267,25 @@
     const s = G.seats[G.turn];
     $('board').classList.toggle('wait', s.cpu);
     $('status').textContent = s.cpu ? `${s.name}が考え中…` : `${s.name}の番（${GAMES[cur].colors[s.side][2]}${G.seats.length > G.n ? 'チーム' : ''}）`;
+    if (!G.cups && G.conf.flip) { const r = G.conf.flip - G.b.count % G.conf.flip; $('status').insertAdjacentHTML('beforeend', `<small class="${r === 1 ? 'soon' : ''}">${r === 1 ? '⚠ この手のあと、重力反転！' : `重力反転まであと${r}手`}</small>`); }
     if (s.cpu) ask(s.side, ms + 250);
   }
 
   function play(c) {
     const seat = G.turn, side = G.seats[seat].side;
     const res = G.b.place(c, side), ms = fallMs(c), land = ms * .0007;
-    const lost = !G.cups && res === 2; // 特殊ルール：3つ並べて負け
-    const champ = G.cups ? res : res === 1 ? side : lost ? 1 - side : -1; // 勝者。決まらなければ -1
-    G.hist.push({ c, side, seat }); G.aim = -1;
+    const lost = !G.cups && res === 2 && G.conf.three; // 特殊ルール：3つ並べて負け
+    const flipped = !G.cups && G.b.flipped, both = !G.cups && res === 3; // 特殊ルール：重力反転
+    const champ = G.cups ? res : res === 1 ? side : res === 2 ? 1 - side : -1; // 勝者。決まらなければ -1
+    const wait = ms + (flipped ? FLIP_MS : 0);
+    G.hist.push({ c, side, seat }); G.aim = -1; if (!G.cups) G.lastAt = c;
+    if (flipped) turnOver(ms);
     if (G.cups) cupsView.move(c, ms); else { showGhost(-1); addPiece(c, side, ms); }
     beep(G.cups ? 300 : G.conf.gravity ? 220 : 520, .09, land);
     clearTimeout(settle);
     if (champ >= 0 || G.b.full) {
       G.over = true;
-      G.win = lost ? G.b.runCells(c) : champ >= 0 ? G.b.winningCells(champ) : null;
+      G.win = lost ? G.b.runCells(c) : both ? [...G.b.winningCells(0), ...G.b.winningCells(1)] : champ >= 0 ? G.b.winningCells(champ) : null;
       if (champ >= 0) G.wins[champ]++;
       G.first = (G.first + 1) % G.order.length; // 先手は毎回交代
       $('board').classList.add('wait');
@@ -287,15 +294,40 @@
         rings(); refresh();
         if (champ >= 0) [523, 659, 784].forEach((f, i) => beep(f, .25, i * .12));
         $('status').textContent = champ < 0 ? '引き分け' : `${label(champ)}の勝ち`;
-        if (lost) $('status').insertAdjacentHTML('beforeend', `<small>${label(side)}が3つ並べてしまいました</small>`);
+        if (flipped && (champ >= 0 || both)) $('status').insertAdjacentHTML('beforeend', `<small>${both ? '重力反転で両方そろいました' : '重力反転で4つそろいました'}</small>`);
+        else if (lost) $('status').insertAdjacentHTML('beforeend', `<small>${label(side)}が3つ並べてしまいました</small>`);
         else if (champ >= 0 && champ !== side) $('status').insertAdjacentHTML('beforeend', '<small>コップの下から3つ並びが現れました</small>');
-      }, ms);
+      }, wait);
       return;
     }
     G.turn = G.order[(G.first + G.hist.length) % G.order.length];
-    settle = setTimeout(rings, ms);
-    refresh(); next(ms);
+    settle = setTimeout(rings, wait);
+    refresh();
+    if (flipped) { G.busy = true; $('board').classList.add('wait'); timer2(wait, () => { G.busy = false; next(); }); } // 反転が終わってから次の番へ
+    else next(ms);
   }
+
+  // 重力反転の見せ方：コマの層を上下にひっくり返す → 同じ見た目のまま位置を入れ替える → 下へ落とす。動かすのはコマだけ
+  const FLIP_MS = 1350;
+  function turnOver(ms) {
+    const moved = G.b.moved, { w, h } = G.conf, H = dims(G.conf)[1], layer = $('board').querySelector('.pieces');
+    const top = (x, y) => `${(PAD + (y + .5) * U - U / 2) / H * 100}%`;
+    timer2(ms, () => {
+      $('board').querySelector('.rings').innerHTML = '';
+      $('status').textContent = '重力反転！'; beep(330, .12); beep(220, .2, .12);
+      $('board').classList.add('tv'); // 盤ごと上下にひっくり返す
+    });
+    timer2(ms + 720, () => {
+      const next = new Map();
+      G.pcs.forEach((el, c) => { const x = c % w, y = c / w | 0; el.style.top = top(x, h - 1 - y); next.set(moved[c], el); el.dataset.to = moved[c]; });
+      $('board').classList.remove('tv'); void layer.offsetWidth; layer.classList.add('sink');
+      G.pcs = next;
+      next.forEach((el, c) => { el.style.top = top(c % w, c / w | 0); });
+      if (G.lastAt >= 0) G.lastAt = moved[G.lastAt];
+    });
+    timer2(ms + FLIP_MS - 80, () => { layer.classList.remove('sink'); beep(180, .1); });
+  }
+  const timer2 = (t, f) => flips.push(setTimeout(f, t));
 
   // 置く予定の場所を薄く表示する（指での仮置きと、キーボード操作のときだけ）
   function showGhost(c) {
@@ -305,7 +337,7 @@
     const [x, y] = at(c, G.conf.w), side = G.seats[G.turn].side;
     layer.innerHTML = `<g transform="translate(${x} ${y})" pointer-events="none"><g opacity=".6">${piece(cur, side)}</g><circle r="19" fill="none" stroke="#1b2350" stroke-width="2.5" stroke-dasharray="5 4"/></g>`;
   }
-  const myTurn = () => G && !G.over && !G.seats[G.turn].cpu;
+  const myTurn = () => G && !G.over && !G.busy && !G.seats[G.turn].cpu;
   const cupsView = CupsView.create({ board: $('board'), seats: $('seats'), game: () => G, myTurn, play });
 
   function cellFrom(e) {

@@ -4,8 +4,10 @@
 
   class Board {
     // w,h: 盤の大きさ  k: 並べる数  n: プレイヤー数  gravity: 下に落ちるか  three: 3つ以上つながったら負け（k個並べて勝つときは除く）
-    constructor({ w, h, k, n, gravity, three = false }) {
-      Object.assign(this, { w, h, k, n, gravity, three });
+    // flip: 何手ごとに重力反転するか（0なら反転なし）。反転は上下を入れ替えてから、コマを下へ落とし直す
+    constructor({ w, h, k, n, gravity, three = false, flip = 0 }) {
+      Object.assign(this, { w, h, k, n, gravity, three, flip });
+      this.snaps = []; this.flipped = false; this.moved = null;
       this.size = w * h;
       this.cells = new Int8Array(this.size).fill(-1);
       this.lines = [];
@@ -49,8 +51,36 @@
         this.tot[l]++;
         if (++this.cnt[l * this.n + p] === this.k) won = true;
       }
-      this.cells[cell] = p; this.count++;
-      return won ? 1 : this.three && this.run(cell, p) >= 3 ? 2 : 0;
+      this.cells[cell] = p; this.count++; this.flipped = false;
+      if (won) return 1;
+      if (this.three && this.run(cell, p) >= 3) return 2;
+      if (this.flip && this.count % this.flip === 0) return this._turnOver(p);
+      return 0;
+    }
+
+    // 重力反転。反転で4つ並びができたら：自分だけ→1、相手だけ→2、両方→3（引き分け）
+    _turnOver(p) {
+      const { w, h, cells } = this, old = Int8Array.from(cells), moved = new Int16Array(this.size).fill(-1);
+      this.snaps.push(old); this.flipped = true;
+      for (const c of this.cells.keys()) if (cells[c] >= 0) this._take(c);
+      for (let x = 0; x < w; x++) { // 上にあったコマから順に、新しい一番下へ
+        let y2 = h - 1;
+        for (let y = 0; y < h; y++) { const c = y * w + x; if (old[c] >= 0) { const to = y2-- * w + x; moved[c] = to; this._put(to, old[c]); } }
+      }
+      this.moved = moved;
+      const wins = []; for (let q = 0; q < this.n; q++) if (this.winningCells(q).length) wins.push(q);
+      return !wins.length ? 0 : wins.length > 1 ? 3 : wins[0] === p ? 1 : 2;
+    }
+    _put(cell, p) {
+      this._shift(cell, p, 1);
+      for (const l of this.through[cell]) { this.tot[l]++; this.cnt[l * this.n + p]++; }
+      this.cells[cell] = p;
+    }
+    _take(cell) {
+      const p = this.cells[cell];
+      for (const l of this.through[cell]) { this.tot[l]--; this.cnt[l * this.n + p]--; }
+      this.cells[cell] = -1;
+      this._shift(cell, p, -1);
     }
 
     // そのマスに p の石がある（置く）として、縦・横・斜めにつながる一番長い数
@@ -88,6 +118,11 @@
     }
 
     remove(cell) {
+      if (this.flip && this.count % this.flip === 0 && this.snaps.length * this.flip === this.count) { // 反転を元に戻す
+        const old = this.snaps.pop();
+        for (const c of this.cells.keys()) if (this.cells[c] >= 0) this._take(c);
+        old.forEach((q, c) => { if (q >= 0) this._put(c, q); });
+      }
       const p = this.cells[cell];
       for (const l of this.through[cell]) { this.tot[l]--; this.cnt[l * this.n + p]--; }
       this.cells[cell] = -1; this.count--;
@@ -151,7 +186,7 @@
       let best = mine ? -Infinity : Infinity;
       for (const { c } of board.moves(p, limit)) {
         const r = board.place(c, p), won = r === 1 ? mine : r === 2 ? !mine : null; // won：自分（me）から見て勝ちか
-        const v = won === null ? go(depth - 1, (p + 1) % n, ply + 1, a, b) : won ? WIN - ply : ply - WIN;
+        const v = r === 3 ? 0 : won === null ? go(depth - 1, (p + 1) % n, ply + 1, a, b) : won ? WIN - ply : ply - WIN;
         board.remove(c);
         if (stop) return 0;
         if (mine) { if (v > best) best = v; if (v > a) a = v; } else { if (v < best) best = v; if (v < b) b = v; }
@@ -166,7 +201,7 @@
       let a = -Infinity, pick = -1;
       for (const c of order) {
         const r = board.place(c, me);
-        const v = r === 1 ? WIN : r === 2 ? -WIN : go(d - 1, (me + 1) % n, 1, a, Infinity);
+        const v = r === 1 ? WIN : r === 2 ? -WIN : r === 3 ? 0 : go(d - 1, (me + 1) % n, 1, a, Infinity);
         board.remove(c);
         if (stop) break;
         if (v > a) { a = v; pick = c; }
@@ -194,7 +229,7 @@
     return list[rnd() * list.length | 0].c;
   }
 
-  root.BoardEngine = { Board, think };
+  root.BoardEngine = { Board, think, search };
   // 別スレッド（Web Worker）として読み込まれたときは、盤面を受け取って次の手を返す
   if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScope) {
     root.onmessage = ({ data: { id, conf, hist, side, level } }) => {

@@ -325,3 +325,9 @@ legend{font-weight:800;padding:0;margin-bottom:8px}
 @keyframes mmCall{0%{opacity:0;transform:translate(-50%,-50%) scale(.7)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}20%,75%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(-50%,-50%)}}
 .mm-next.soon{opacity:1;color:#c22a14}
 :root[data-theme=dark] .mm-next.soon{color:#ffcb3d}
+
+/* Four in a Row：重力反転 */
+#board.tv{animation:tv .7s ease-in-out both}
+@keyframes tv{0%{transform:perspective(1200px) rotateX(0)}50%{transform:perspective(1200px) rotateX(90deg) scale(.92)}100%{transform:perspective(1200px) rotateX(180deg)}}
+.pieces.sink .pc{transition:top .5s cubic-bezier(.55,0,1,.6)}
+#status small.soon{color:#c22a14}
