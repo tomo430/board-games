@@ -19,9 +19,10 @@
       demo: [7, 6, '35r36b37r38b28b29r30b31r21r22r23b24b15r17r39b']
     },
     gomoku: {
-      name: '五目並べ', lead: '好きな場所に石を置いて、先に5つ並べる。', gravity: false,
+      name: '五目並べ', lead: '好きな場所に石を置いて、先に5つ並べる。四目並べも選べる。', gravity: false,
+      opts: [['gk', 'ルール', [[5, '五目並べ'], [4, '四目並べ']]]],
       colors: [['#1c1c22', '#000', '黒'], ['#fffdf6', '#a89a7c', '白']], sizes: [13, 15],
-      board: s => ({ w: s.size, h: s.size, k: 5 }),
+      board: s => ({ w: s.size, h: s.size, k: s.gk === 4 ? 4 : 5 }),
       demo: [9, 9, '40r30b31r39b41r42b50r49b22r32b48r58b59r51b']
     },
     cups: { // ルールは cups.js、盤の表示と操作は cups-view.js
@@ -111,7 +112,7 @@
   const still = (game, conf, stones) => svg(conf, backArt(game, conf) + stones.map(([c, p]) => `<g transform="translate(${at(c, conf.w).join(' ')})">${piece(game, p)}</g>`).join('') + frontArt(game, conf));
 
   // ---- 設定 ----
-  let opt = { humans: 1, level: 1, size: 13, grid: 807, qmode: -1, goal: 5, hllay: 0, rvsize: 8, rvturn: 0, brsize: 5, mzsize: 7, splv: 0, hdn: 15, mmsize: 1 }; // grid 807 = 8×7
+  let opt = { humans: 1, level: 1, size: 13, grid: 807, qmode: -1, goal: 5, hllay: 0, rvsize: 8, rvturn: 0, brsize: 5, mzsize: 7, splv: 0, hdn: 15, mmsize: 1, gk: 5 }; // grid 807 = 8×7
   try { opt = { ...opt, ...JSON.parse(localStorage.getItem('banasobi') || '{}') }; if (opt.v !== 2) Object.assign(opt, { v: 2, grid: 807 }); if (opt.goal !== 3) opt.goal = 5; if (!(opt.mmsize >= 0 && opt.mmsize <= 2)) opt.mmsize = 1; } catch { /* 初期値で続行 */ }
 
   const seg = (key, title, items, now = opt[key], cls = '') => `<fieldset><legend>${title}</legend><div class="seg ${cls}">${items.map(([v, t]) =>
@@ -119,7 +120,7 @@
 
   const gridId = ([w, h]) => w * 100 + h;
   const people = () => Math.max(GAMES[cur].min || 1, Math.min(opt.humans, GAMES[cur].max || 4));
-  const boardFor = n => GAMES[cur].board({ n, size: opt.size, grid: [opt.grid / 100 | 0, opt.grid % 100] });
+  const boardFor = n => GAMES[cur].board({ n, gk: opt.gk, size: opt.size, grid: [opt.grid / 100 | 0, opt.grid % 100] });
   // 席と手番。order は席の番号を打つ順に並べたもの。
   // 3人以上は必ず2チーム（2対1 / 2対2）で交互に打ち、2対1では1人側が毎回打つ。CPUは1人のときだけ
   function lineup() {
@@ -137,10 +138,11 @@
     if (g.sizes) h += seg('size', '盤の大きさ', g.sizes.map(s => [s, `${s}×${s}`]));
     if (g.grids) h += seg('grid', '盤の大きさ（横×縦）', g.grids.map(s => [gridId(s), s.join('×')]));
     $('opts').innerHTML = h;
+    if (cur === 'gomoku') $('gname').textContent = opt.gk === 4 ? '四目並べ' : '五目並べ';
     if (g.own) { $('rule').textContent = g.rule(opt); return; }
     if (g.rule) { $('rule').textContent = (!g.quick ? '' : opt.qmode < 0 ? '4つのルールが順不同で出ます。' : QuickGame.RULES[opt.qmode].how) + g.rule; return; }
     const k = boardFor(n).k;
-    $('rule').textContent = `縦・横・斜めのどれかに、先に${k}つ並べたら勝ち。${k === 5 ? '6つ以上並んでも勝ちで、禁じ手はありません。' : ''}`
+    $('rule').textContent = `縦・横・斜めのどれかに、先に${k}つ並べたら勝ち。${k === 5 ? '6つ以上並んでも勝ちで、禁じ手はありません。' : cur === 'gomoku' ? '5つ以上並んでも勝ちです。' : ''}`
       + (total === 4 ? 'P1・P3 対 P2・P4 のチーム戦です。' : total === 3 ? `P1・P3 対 P2 のチーム戦です。${c1}の手番はP1とP3が交代で、${c2}の手番は毎回P2が打ちます。` : '');
   }
   $('opts').addEventListener('change', e => {
