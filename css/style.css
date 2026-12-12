@@ -331,3 +331,22 @@ legend{font-weight:800;padding:0;margin-bottom:8px}
 @keyframes tv{0%{transform:perspective(1200px) rotateX(0)}50%{transform:perspective(1200px) rotateX(90deg) scale(.92)}100%{transform:perspective(1200px) rotateX(180deg)}}
 .pieces.sink .pc{transition:top .5s cubic-bezier(.55,0,1,.6)}
 #status small.soon{color:#c22a14}
+
+/* チンチロ */
+.cc{position:relative;width:min(100%,440px,52vh);aspect-ratio:1;margin:6px auto 0;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.cc-bowl,.cc-bowl svg{position:absolute;inset:0;width:100%;height:100%}
+.dc{position:absolute;width:17%;aspect-ratio:1;margin:-8.5% 0 0 -8.5%;transform:rotate(var(--r));filter:none}
+.dc::before{content:"";position:absolute;inset:6% 2% -6% 6%;border-radius:22%;background:#0003}
+.dc svg{position:relative;display:block;width:100%;height:100%}
+.cc-bowl.shake{animation:ccShake .5s .3s ease-out}
+@keyframes ccShake{20%{transform:translate(1.2%,.6%) rotate(.8deg)}45%{transform:translate(-1%,-.4%) rotate(-.6deg)}70%{transform:translate(.5%,.3%) rotate(.3deg)}}
+.dc.out svg{opacity:.75}
+.cc-res{display:flex;flex-direction:column;align-items:center;gap:2px;margin:10px 0 0;min-height:4.2em;text-align:center}
+.cc-res b{font:400 clamp(28px,8vw,40px)/1.2 "Dela Gothic One","Hiragino Sans",sans-serif}
+.cc-res span{font-weight:800;font-size:15px;opacity:.85}
+.cc-res.top b{color:#c22a14}
+.cc-res.lose b{color:#5a5f7a}
+.cc-res.none b,.cc-res.wait b{opacity:.6}
+.cc-help{max-width:520px;margin:14px auto 0;font-size:14px}
+.cc-help summary{cursor:pointer;font-weight:800;text-align:center}
+.cc-help ol{margin:8px 0 0;padding-left:1.6em;line-height:1.7}

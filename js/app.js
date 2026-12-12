@@ -54,6 +54,12 @@
       rule: o => `赤は上から下の辺へ、青は左から右の辺へ進みます。先に着いた方の勝ち。自分の番には「1マス進む」か「壁を1枚置く」のどちらかをします。壁は2マス分の長さで、1人${MazeEngine.WALLS[o.mzsize]}枚まで。相手の道を完全にふさぐ置き方はできません。コマは上下左右に1マスずつ進み、相手のコマがいるマスには入れません。進めず壁もないときはパスです。先手は1戦ごとに入れ替わります。`,
       own: (root, o) => MazeGame.start(root, { n: o.mzsize, humans: people(), level: o.level, onSetup: o.onSetup })
     },
+    chinchiro: { // 遊び方も画面も chinchiro.js
+      name: 'チンチロ', lead: 'どんぶりにサイコロ3つ。出た役で勝負。', anyone: true, art: ChinchiroGame.demo,
+      opts: [['ccsb', 'ションベン（サイコロが外に出たら負け）', [[1, 'あり'], [0, 'なし']]]],
+      rule: o => `順番に1台を回して、どんぶりをタップ（または「振る」）でサイコロ3つを振ります。振り終わると役が出ます。目なしのときは3回まで振り直せます。強い順に、ピンゾロ（1・1・1）、アラシ（ゾロ目）、シゴロ（4・5・6）、目（2つそろって残り1つの数。6が強い）、目なし、ヒフミ（1・2・3）${o.ccsb ? '・ションベン' : ''}です。出た役で、みんなで勝ち負けを決めてください。`,
+      own: (root, o) => ChinchiroGame.start(root, { piss: o.ccsb === 1, onSetup: o.onSetup })
+    },
     spot: { // 遊び方も画面も spot.js
       name: 'トランプ間違い探し', lead: '覚えて、隠して、1枚だけ変わったのはどれ？', anyone: true, art: SpotGame.demo,
       opts: [['splv', '難しさ', SpotGame.LEVELS.map((l, i) => [i, `${l.name}<br>${l.n}枚`]), null, 'pics']],
@@ -113,7 +119,7 @@
   const still = (game, conf, stones) => svg(conf, backArt(game, conf) + stones.map(([c, p]) => `<g transform="translate(${at(c, conf.w).join(' ')})">${piece(game, p)}</g>`).join('') + frontArt(game, conf));
 
   // ---- 設定 ----
-  let opt = { humans: 1, level: 1, size: 13, grid: 807, qmode: -1, goal: 5, hllay: 0, rvsize: 8, rvturn: 0, brsize: 5, mzsize: 7, splv: 0, hdn: 15, mmsize: 1, gk: 5, gsp: 0, fsp: 0, fev: 5 }; // grid 807 = 8×7
+  let opt = { humans: 1, level: 1, size: 13, grid: 807, qmode: -1, goal: 5, hllay: 0, rvsize: 8, rvturn: 0, brsize: 5, mzsize: 7, splv: 0, hdn: 15, mmsize: 1, gk: 5, gsp: 0, fsp: 0, fev: 5, ccsb: 1 }; // grid 807 = 8×7
   try { opt = { ...opt, ...JSON.parse(localStorage.getItem('banasobi') || '{}') }; if (opt.v !== 2) Object.assign(opt, { v: 2, grid: 807 }); if (opt.goal !== 3) opt.goal = 5; if (!(opt.mmsize >= 0 && opt.mmsize <= 2)) opt.mmsize = 1; } catch { /* 初期値で続行 */ }
 
   const seg = (key, title, items, now = opt[key], cls = '') => `<fieldset><legend>${title}</legend><div class="seg ${cls}">${items.map(([v, t]) =>
