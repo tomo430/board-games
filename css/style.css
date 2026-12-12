@@ -276,3 +276,22 @@ legend{font-weight:800;padding:0;margin-bottom:8px}
 .titlebar{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .qr{flex:none;display:block;line-height:0}
 .qr svg{width:clamp(76px,18vw,112px);border-radius:8px;box-shadow:0 0 0 3px #fff,0 3px 0 3px var(--line)}
+
+/* おちばめくり */
+.hd-seats{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:4px 0}
+.hd-seats span{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border:2px solid var(--line);border-radius:999px;font-weight:800}
+.hd-seats span::before{content:"";width:11px;height:11px;border-radius:50%;background:var(--c)}
+.hd-seats .now{border-color:var(--ink);background:var(--card)}
+.hd-seats .out{opacity:.4;text-decoration:line-through}
+.hd{position:relative;width:min(100%,560px,62vh);aspect-ratio:1;margin:0 auto;border-radius:22px;overflow:hidden;background:#7a5634}
+.hd>svg{display:block;width:100%;height:100%}
+.hd .lf{cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
+.hd .leaf{transition:transform .35s ease,opacity .35s}
+.hd .peek .leaf{transform:translate(0,-36px) rotate(-22deg)}
+.hd .gone{cursor:default}
+.hd .gone .leaf{transform:translate(0,-70px) rotate(-50deg);opacity:0;pointer-events:none}
+.hd .lf:focus-visible use{stroke:#fff;stroke-width:4}
+.hd .cover{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px;background:#3d5a2a;color:#fff8e3;text-align:center}
+.hd .cover[hidden]{display:none}
+.hd .cover p{margin:0;white-space:pre-line;font:400 clamp(20px,5vmin,30px)/1.4 "Dela Gothic One","Hiragino Sans",sans-serif}
+.hd .cover .btn{background:#fff8e3;color:#1b2350;border-color:#fff8e3;min-width:160px}

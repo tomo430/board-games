@@ -58,6 +58,12 @@
       rule: o => { const l = SpotGame.LEVELS[o.splv]; return `散らばった${l.n}枚のトランプを${l.sec}秒で覚えます。「覚えた！」で早めに進めることもできます。カーテンが閉まって開くと、1枚だけ別のカードに変わっています。変わったカードをタップしてください。難しいほど、元のカードに似たカードに変わります。`; },
       own: (root, o) => SpotGame.start(root, { level: o.splv, onSetup: o.onSetup })
     },
+    hide: { // 遊び方も画面も hide.js
+      name: 'おちばめくり', lead: '落ち葉の下にいもむしを隠して、順番にめくる。', max: 4, nolevel: true, art: HideGame.demo,
+      opts: [['hdn', '葉っぱの数', [[10, '10枚'], [15, '15枚'], [20, '20枚']]]],
+      rule: o => `${o.hdn}枚の落ち葉が散らばっています。まず1人ずつ、好きな葉っぱの下にいもむしを1匹隠します。隠している間、ほかの人は見ないでください。同じ葉っぱに何人隠してもかまいません。全員隠したら、順番に葉っぱを1枚ずつめくります。いもむしが出たら、めくった人はアウト（自分のいもむしでもアウト）。最後まで残った人の勝ちです。いもむしが全部出ても2人以上残っていたら、残った人で隠し直します。1人のときはCPUと対戦します。`,
+      own: (root, o) => HideGame.start(root, { n: o.hdn, humans: people(), onSetup: o.onSetup })
+    },
     hilo: { // トランプの共通部品は cards.js、画面は cards-view.js
       name: 'ハイ＆ロー', lead: '次のカードは上か下か。予想してタップ。', anyone: true, art: CardGames.demo.hilo,
       own: (root, o) => CardGames.hilo(root, { layout: o.hllay, onSetup: o.onSetup }),
@@ -99,7 +105,7 @@
   const still = (game, conf, stones) => svg(conf, backArt(game, conf) + stones.map(([c, p]) => `<g transform="translate(${at(c, conf.w).join(' ')})">${piece(game, p)}</g>`).join('') + frontArt(game, conf));
 
   // ---- 設定 ----
-  let opt = { humans: 1, level: 1, size: 13, grid: 807, qmode: -1, goal: 5, hllay: 0, rvsize: 8, rvturn: 0, brsize: 5, mzsize: 7, splv: 0 }; // grid 807 = 8×7
+  let opt = { humans: 1, level: 1, size: 13, grid: 807, qmode: -1, goal: 5, hllay: 0, rvsize: 8, rvturn: 0, brsize: 5, mzsize: 7, splv: 0, hdn: 15 }; // grid 807 = 8×7
   try { opt = { ...opt, ...JSON.parse(localStorage.getItem('banasobi') || '{}') }; if (opt.v !== 2) Object.assign(opt, { v: 2, grid: 807 }); if (opt.goal !== 3) opt.goal = 5; } catch { /* 初期値で続行 */ }
 
   const seg = (key, title, items, now = opt[key], cls = '') => `<fieldset><legend>${title}</legend><div class="seg ${cls}">${items.map(([v, t]) =>
@@ -119,7 +125,7 @@
     const g = GAMES[cur];
     const { total, n } = lineup(), [c1, c2] = (g.colors || []).map(c => c[2]);
     let h = g.anyone ? '' : seg('humans', '遊ぶ人', Array.from({ length: (g.max || 4) - (g.min || 1) + 1 }, (_, i) => i + (g.min || 1)).map(n => [n, `${n}人`]), people());
-    if (total > people() && !g.anyone) h += seg('level', 'CPUの強さ', [[0, 'よわい'], [1, 'ふつう'], [2, 'つよい']]);
+    if (total > people() && !g.anyone && !g.nolevel) h += seg('level', 'CPUの強さ', [[0, 'よわい'], [1, 'ふつう'], [2, 'つよい']]);
     if (g.quick) h += seg('qmode', 'ルール', [[-1, 'ミックス'], ...QuickGame.RULES.map((r, i) => [i, r.name])], opt.qmode, 'wrap') + seg('goal', '先に何点取ったら優勝？', [3, 5].map(v => [v, `${v}点`]));
     for (const [key, title, items, when, cls] of g.opts || []) if (!when || when(opt)) h += seg(key, title, items, opt[key], cls);
     if (g.sizes) h += seg('size', '盤の大きさ', g.sizes.map(s => [s, `${s}×${s}`]));
@@ -350,7 +356,7 @@
     drawSetup();
   }
 
-  // ---- 画面の切り替え（#four, #gomoku, #cups, #quick, #reversi, #bridge, #maze, #spot, #hilo） ----
+  // ---- 画面の切り替え（#four, #gomoku, #cups, #quick, #reversi, #bridge, #maze, #spot, #hide, #hilo） ----
   $('shelf').innerHTML = Object.entries(GAMES).map(([id, g]) => {
     const [w, h, s = ''] = g.demo || [];
     const stones = [...s.matchAll(/(\d+)([rb])/g)].map(m => [+m[1], m[2] === 'r' ? 0 : 1]);
