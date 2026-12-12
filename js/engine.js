@@ -3,9 +3,9 @@
   const WIN = 1e6;
 
   class Board {
-    // w,h: 盤の大きさ  k: 並べる数  n: プレイヤー数  gravity: 下に落ちるか
-    constructor({ w, h, k, n, gravity }) {
-      Object.assign(this, { w, h, k, n, gravity });
+    // w,h: 盤の大きさ  k: 並べる数  n: プレイヤー数  gravity: 下に落ちるか  three: 3つ以上つながったら負け（k個並べて勝つときは除く）
+    constructor({ w, h, k, n, gravity, three = false }) {
+      Object.assign(this, { w, h, k, n, gravity, three });
       this.size = w * h;
       this.cells = new Int8Array(this.size).fill(-1);
       this.lines = [];
@@ -42,7 +42,7 @@
       }
     }
 
-    place(cell, p) { // 勝ちなら true
+    place(cell, p) { // 1：勝ち　2：3つ並べて負け（特殊ルール）　0：どちらでもない
       this._shift(cell, p, 1);
       let won = false;
       for (const l of this.through[cell]) {
@@ -50,7 +50,41 @@
         if (++this.cnt[l * this.n + p] === this.k) won = true;
       }
       this.cells[cell] = p; this.count++;
-      return won;
+      return won ? 1 : this.three && this.run(cell, p) >= 3 ? 2 : 0;
+    }
+
+    // そのマスに p の石がある（置く）として、縦・横・斜めにつながる一番長い数
+    run(cell, p) {
+      const { w, h, cells } = this, x0 = cell % w, y0 = cell / w | 0;
+      let best = 1;
+      for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+        let len = 1;
+        for (const s of [1, -1]) {
+          let x = x0 + dx * s, y = y0 + dy * s;
+          while (x >= 0 && x < w && y >= 0 && y < h && cells[y * w + x] === p) { len++; x += dx * s; y += dy * s; }
+        }
+        if (len > best) best = len;
+      }
+      return best;
+    }
+    // 3つ並べて負けた石（光らせる用）
+    runCells(cell) {
+      const { w, h, cells } = this, p = cells[cell], x0 = cell % w, y0 = cell / w | 0, out = [];
+      for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+        const line = [cell];
+        for (const s of [1, -1]) {
+          let x = x0 + dx * s, y = y0 + dy * s;
+          while (x >= 0 && x < w && y >= 0 && y < h && cells[y * w + x] === p) { line.push(y * w + x); x += dx * s; y += dy * s; }
+        }
+        if (line.length >= 3) out.push(...line);
+      }
+      return out;
+    }
+    // 置くと3つ並びになって負ける手か（k個並べて勝てるなら負けではない）
+    suicide(cell, p) {
+      if (!this.three || this.run(cell, p) < 3) return false;
+      const { n, k, cnt, tot } = this;
+      return !this.through[cell].some(l => cnt[l * n + p] === k - 1 && tot[l] === k - 1);
     }
 
     remove(cell) {
@@ -87,6 +121,7 @@
         for (let c = 0; c < this.size; c++) if (this.cells[c] < 0) list.push(c);
       }
       const mid = (this.w - 1) / 2, midY = (this.h - 1) / 2;
+      if (this.three) { const ok = list.filter(c => !this.suicide(c, p)); if (ok.length) list.splice(0, list.length, ...ok); }
       const scored = list.map(c => ({
         c, v: this.value(c, p) - 0.1 * (Math.abs(c % this.w - mid) + (this.gravity ? 0 : Math.abs((c / this.w | 0) - midY)))
       })).sort((a, b) => b.v - a.v);
@@ -115,8 +150,8 @@
       const mine = p === me;
       let best = mine ? -Infinity : Infinity;
       for (const { c } of board.moves(p, limit)) {
-        const won = board.place(c, p);
-        const v = won ? (mine ? WIN - ply : ply - WIN) : go(depth - 1, (p + 1) % n, ply + 1, a, b);
+        const r = board.place(c, p), won = r === 1 ? mine : r === 2 ? !mine : null; // won：自分（me）から見て勝ちか
+        const v = won === null ? go(depth - 1, (p + 1) % n, ply + 1, a, b) : won ? WIN - ply : ply - WIN;
         board.remove(c);
         if (stop) return 0;
         if (mine) { if (v > best) best = v; if (v > a) a = v; } else { if (v < best) best = v; if (v < b) b = v; }
@@ -130,8 +165,8 @@
     for (let d = 1; d <= maxDepth && !stop; d++) {
       let a = -Infinity, pick = -1;
       for (const c of order) {
-        const won = board.place(c, me);
-        const v = won ? WIN : go(d - 1, (me + 1) % n, 1, a, Infinity);
+        const r = board.place(c, me);
+        const v = r === 1 ? WIN : r === 2 ? -WIN : go(d - 1, (me + 1) % n, 1, a, Infinity);
         board.remove(c);
         if (stop) break;
         if (v > a) { a = v; pick = c; }

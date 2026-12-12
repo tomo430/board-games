@@ -20,9 +20,9 @@
     },
     gomoku: {
       name: '五目並べ', lead: '好きな場所に石を置いて、先に5つ並べる。四目並べも選べる。', gravity: false,
-      opts: [['gk', 'ルール', [[5, '五目並べ'], [4, '四目並べ']]]],
+      opts: [['gk', 'ルール', [[5, '五目並べ'], [4, '四目並べ']]], ['gsp', '特殊ルール', [[0, 'なし'], [1, '3つ並べたら負け']]]],
       colors: [['#1c1c22', '#000', '黒'], ['#fffdf6', '#a89a7c', '白']], sizes: [13, 15],
-      board: s => ({ w: s.size, h: s.size, k: s.gk === 4 ? 4 : 5 }),
+      board: s => ({ w: s.size, h: s.size, k: s.gk === 4 ? 4 : 5, three: s.gsp === 1 }),
       demo: [9, 9, '40r30b31r39b41r42b50r49b22r32b48r58b59r51b']
     },
     cups: { // ルールは cups.js、盤の表示と操作は cups-view.js
@@ -112,7 +112,7 @@
   const still = (game, conf, stones) => svg(conf, backArt(game, conf) + stones.map(([c, p]) => `<g transform="translate(${at(c, conf.w).join(' ')})">${piece(game, p)}</g>`).join('') + frontArt(game, conf));
 
   // ---- 設定 ----
-  let opt = { humans: 1, level: 1, size: 13, grid: 807, qmode: -1, goal: 5, hllay: 0, rvsize: 8, rvturn: 0, brsize: 5, mzsize: 7, splv: 0, hdn: 15, mmsize: 1, gk: 5 }; // grid 807 = 8×7
+  let opt = { humans: 1, level: 1, size: 13, grid: 807, qmode: -1, goal: 5, hllay: 0, rvsize: 8, rvturn: 0, brsize: 5, mzsize: 7, splv: 0, hdn: 15, mmsize: 1, gk: 5, gsp: 0 }; // grid 807 = 8×7
   try { opt = { ...opt, ...JSON.parse(localStorage.getItem('banasobi') || '{}') }; if (opt.v !== 2) Object.assign(opt, { v: 2, grid: 807 }); if (opt.goal !== 3) opt.goal = 5; if (!(opt.mmsize >= 0 && opt.mmsize <= 2)) opt.mmsize = 1; } catch { /* 初期値で続行 */ }
 
   const seg = (key, title, items, now = opt[key], cls = '') => `<fieldset><legend>${title}</legend><div class="seg ${cls}">${items.map(([v, t]) =>
@@ -120,7 +120,7 @@
 
   const gridId = ([w, h]) => w * 100 + h;
   const people = () => Math.max(GAMES[cur].min || 1, Math.min(opt.humans, GAMES[cur].max || 4));
-  const boardFor = n => GAMES[cur].board({ n, gk: opt.gk, size: opt.size, grid: [opt.grid / 100 | 0, opt.grid % 100] });
+  const boardFor = n => GAMES[cur].board({ n, gk: opt.gk, gsp: opt.gsp, size: opt.size, grid: [opt.grid / 100 | 0, opt.grid % 100] });
   // 席と手番。order は席の番号を打つ順に並べたもの。
   // 3人以上は必ず2チーム（2対1 / 2対2）で交互に打ち、2対1では1人側が毎回打つ。CPUは1人のときだけ
   function lineup() {
@@ -141,8 +141,9 @@
     if (cur === 'gomoku') $('gname').textContent = opt.gk === 4 ? '四目並べ' : '五目並べ';
     if (g.own) { $('rule').textContent = g.rule(opt); return; }
     if (g.rule) { $('rule').textContent = (!g.quick ? '' : opt.qmode < 0 ? '4つのルールが順不同で出ます。' : QuickGame.RULES[opt.qmode].how) + g.rule; return; }
-    const k = boardFor(n).k;
+    const { k, three } = boardFor(n);
     $('rule').textContent = `縦・横・斜めのどれかに、先に${k}つ並べたら勝ち。${k === 5 ? '6つ以上並んでも勝ちで、禁じ手はありません。' : cur === 'gomoku' ? '5つ以上並んでも勝ちです。' : ''}`
+      + (three ? `【特殊ルール】自分の石が縦・横・斜めに3つ以上つながったら、その場で負け（${k}つ並べて勝つときは除く）。${k === 4 ? '●●・●' : '●●・●●'} のようにすき間をあけておき、最後に埋めて${k}つにしましょう。` : '')
       + (total === 4 ? 'P1・P3 対 P2・P4 のチーム戦です。' : total === 3 ? `P1・P3 対 P2 のチーム戦です。${c1}の手番はP1とP3が交代で、${c2}の手番は毎回P2が打ちます。` : '');
   }
   $('opts').addEventListener('change', e => {
@@ -269,14 +270,15 @@
   function play(c) {
     const seat = G.turn, side = G.seats[seat].side;
     const res = G.b.place(c, side), ms = fallMs(c), land = ms * .0007;
-    const champ = G.cups ? res : res ? side : -1; // 勝者。決まらなければ -1
+    const lost = !G.cups && res === 2; // 特殊ルール：3つ並べて負け
+    const champ = G.cups ? res : res === 1 ? side : lost ? 1 - side : -1; // 勝者。決まらなければ -1
     G.hist.push({ c, side, seat }); G.aim = -1;
     if (G.cups) cupsView.move(c, ms); else { showGhost(-1); addPiece(c, side, ms); }
     beep(G.cups ? 300 : G.conf.gravity ? 220 : 520, .09, land);
     clearTimeout(settle);
     if (champ >= 0 || G.b.full) {
       G.over = true;
-      G.win = champ >= 0 ? G.b.winningCells(champ) : null;
+      G.win = lost ? G.b.runCells(c) : champ >= 0 ? G.b.winningCells(champ) : null;
       if (champ >= 0) G.wins[champ]++;
       G.first = (G.first + 1) % G.order.length; // 先手は毎回交代
       $('board').classList.add('wait');
@@ -285,7 +287,8 @@
         rings(); refresh();
         if (champ >= 0) [523, 659, 784].forEach((f, i) => beep(f, .25, i * .12));
         $('status').textContent = champ < 0 ? '引き分け' : `${label(champ)}の勝ち`;
-        if (champ >= 0 && champ !== side) $('status').insertAdjacentHTML('beforeend', '<small>コップの下から3つ並びが現れました</small>');
+        if (lost) $('status').insertAdjacentHTML('beforeend', `<small>${label(side)}が3つ並べてしまいました</small>`);
+        else if (champ >= 0 && champ !== side) $('status').insertAdjacentHTML('beforeend', '<small>コップの下から3つ並びが現れました</small>');
       }, ms);
       return;
     }

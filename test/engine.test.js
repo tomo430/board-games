@@ -18,7 +18,7 @@ for (const cfg of [{ w: 7, h: 6, k: 4, n: 2, gravity: true }, { w: 9, h: 9, k: 4
       const free = [...b.cells.keys()].filter(c => b.cells[c] < 0 && (!b.gravity || b.drop(c % b.w) === c));
       const c = free[Math.random() * free.length | 0];
       const won = b.place(c, p); hist.push(c);
-      assert.strictEqual(won, naive(b, p));
+      assert.strictEqual(won === 1, naive(b, p));
       if (won) break;
       p = (p + 1) % b.n;
     }
@@ -33,3 +33,11 @@ for (const cfg of [{ w: 7, h: 6, k: 4, n: 2, gravity: true }, { w: 9, h: 9, k: 4
   assert.strictEqual(think(b, 1, 2), 38);
 }
 console.log('ok');
+{ // 特殊ルール：3つ以上つながったら負け。すき間を埋めてk個にしたら勝ち
+  const mk = k => new Board({ w: 9, h: 9, k, n: 2, gravity: false, three: true });
+  let b = mk(4); assert.deepStrictEqual([0, 1, 2].map(c => b.place(c, 0)), [0, 0, 2]);
+  b = mk(4); [0, 1, 3].forEach(c => b.place(c, 0)); assert.strictEqual(b.place(2, 0), 1);
+  b = mk(5); [0, 1, 3].forEach(c => b.place(c, 0)); assert.strictEqual(b.place(2, 0), 2);
+  b = mk(5); [0, 1, 3, 4].forEach(c => b.place(c, 0)); assert.strictEqual(b.place(2, 0), 1);
+  b = mk(4); [0, 1].forEach(c => b.place(c, 0)); assert(b.suicide(2, 0) && !b.moves(0, 99).some(m => m.c === 2)); // CPUは自分から負けない
+}
