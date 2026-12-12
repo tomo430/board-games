@@ -295,3 +295,33 @@ legend{font-weight:800;padding:0;margin-bottom:8px}
 .hd .cover[hidden]{display:none}
 .hd .cover p{margin:0;white-space:pre-line;font:400 clamp(20px,5vmin,30px)/1.4 "Dela Gothic One","Hiragino Sans",sans-serif}
 .hd .cover .btn{background:#fff8e3;color:#1b2350;border-color:#fff8e3;min-width:160px}
+
+/* ぐるぐる神経衰弱 */
+.mm-seats{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:4px 0}
+.mm-seats span{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border:2px solid var(--line);border-radius:999px;font-weight:800}
+.mm-seats span::before{content:"";width:11px;height:11px;border-radius:50%;background:var(--c)}
+.mm-seats b{min-width:1.2em;text-align:right}
+.mm-seats .now,.mm-seats .win{border-color:var(--ink);background:var(--card)}
+.mm-next{margin:-4px 0 0;min-height:1.5em;text-align:center;font-size:14px;font-weight:800;opacity:.8}
+.mm{--u:calc(var(--w)*1.08 + .22);--r:calc(var(--u)/(var(--h)*1.48 + .22));--cw:calc(100%/var(--u));position:relative;margin:6px auto 0;width:min(100%,680px,calc((100vh - 260px)*var(--r)));aspect-ratio:var(--r);background:#0e5c46;border-radius:18px;box-shadow:inset 0 0 0 3px #0a4636}
+.cd{position:absolute;left:0;top:0;width:var(--cw);aspect-ratio:100/140;margin:calc(var(--cw)*.15);padding:0;border:0;background:none;cursor:pointer;transform:translate(calc(var(--x)*108%),calc(var(--y)*105.714%));transition:transform .55s cubic-bezier(.5,0,.3,1),opacity .3s;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.cd .in{position:absolute;inset:0;animation:mmA .22s}
+.cd.up .in{animation:mmB .22s}
+@keyframes mmA{50%{transform:scaleX(0)}}
+@keyframes mmB{50%{transform:scaleX(0)}}
+.cd .bk,.cd .fc{position:absolute;inset:0;border-radius:9%}
+.cd .bk{background:repeating-linear-gradient(45deg,#ffcb3d40 0 2px,transparent 2px 9px),repeating-linear-gradient(-45deg,#ffcb3d40 0 2px,transparent 2px 9px),#1b2350;box-shadow:inset 0 0 0 4px #fffdf8,0 2px 0 #0005}
+.cd .fc{visibility:hidden;transition:visibility 0s .11s}
+.cd.up .fc{visibility:visible}
+.cd.up .bk{visibility:hidden;transition:visibility 0s .11s}
+.cd .fc svg{display:block;width:100%;height:100%}
+.cd.gone{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .3s,visibility 0s .3s}
+.cd:focus-visible{outline:3px solid #ffcb3d;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.cd,.cd .in{transition:none;animation:none}}
+
+.mm-wrap{position:relative}
+.mm-call{position:absolute;left:50%;top:50%;z-index:2;margin:0;padding:12px 24px;border-radius:999px;background:#1b2350eb;color:#fff8e3;font:400 clamp(20px,6vw,30px)/1.3 "Dela Gothic One","Hiragino Sans",sans-serif;white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-50%,-50%)}
+.mm-call.show{animation:mmCall 1.5s both}
+@keyframes mmCall{0%{opacity:0;transform:translate(-50%,-50%) scale(.7)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}20%,75%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(-50%,-50%)}}
+.mm-next.soon{opacity:1;color:#c22a14}
+:root[data-theme=dark] .mm-next.soon{color:#ffcb3d}

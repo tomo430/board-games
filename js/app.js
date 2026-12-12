@@ -64,6 +64,12 @@
       rule: o => `${o.hdn}枚の落ち葉が散らばっています。まず1人ずつ、好きな葉っぱの下にいもむしを1匹隠します。隠している間、ほかの人は見ないでください。同じ葉っぱに何人隠してもかまいません。全員隠したら、順番に葉っぱを1枚ずつめくります。いもむしが出たら、めくった人はアウト（自分のいもむしでもアウト）。最後まで残った人の勝ちです。いもむしが全部出ても2人以上残っていたら、残った人で隠し直します。1人のときはCPUと対戦します。`,
       own: (root, o) => HideGame.start(root, { n: o.hdn, humans: people(), onSetup: o.onSetup })
     },
+    memory: { // 遊び方も画面も memory.js（カードの絵は spot.js と共通）
+      name: 'ぐるぐる神経衰弱', lead: 'カードがぐるぐる回る、覚えきれない神経衰弱。', max: 4, art: MemoryGame.demo,
+      opts: [['mmsize', 'カードの枚数', MemoryGame.SIZES.map(([w, h], i) => [i, `${w}×${h}<br>${w * h - (w * h) % 2}枚`])]],
+      rule: () => '裏向きのカードを2枚めくり、同じ数字ならもらえて、もう一度めくれます。違ったら裏に戻して次の人へ。しばらくすると、カードが回りはじめます。1回目は一番外側の輪だけ、2回目からはすべての輪が1マスずつ回ります（外側から右回り・左回りと交互）。回る間隔はだんだん短くなり、最後は1手ごとに回ります。残り4枚になると、4枚が完全にシャッフルされます。多く取った人の勝ち。1人のときはCPUと対戦します。',
+      own: (root, o) => MemoryGame.start(root, { size: o.mmsize, humans: people(), level: o.level, onSetup: o.onSetup })
+    },
     hilo: { // トランプの共通部品は cards.js、画面は cards-view.js
       name: 'ハイ＆ロー', lead: '次のカードは上か下か。予想してタップ。', anyone: true, art: CardGames.demo.hilo,
       own: (root, o) => CardGames.hilo(root, { layout: o.hllay, onSetup: o.onSetup }),
@@ -105,8 +111,8 @@
   const still = (game, conf, stones) => svg(conf, backArt(game, conf) + stones.map(([c, p]) => `<g transform="translate(${at(c, conf.w).join(' ')})">${piece(game, p)}</g>`).join('') + frontArt(game, conf));
 
   // ---- 設定 ----
-  let opt = { humans: 1, level: 1, size: 13, grid: 807, qmode: -1, goal: 5, hllay: 0, rvsize: 8, rvturn: 0, brsize: 5, mzsize: 7, splv: 0, hdn: 15 }; // grid 807 = 8×7
-  try { opt = { ...opt, ...JSON.parse(localStorage.getItem('banasobi') || '{}') }; if (opt.v !== 2) Object.assign(opt, { v: 2, grid: 807 }); if (opt.goal !== 3) opt.goal = 5; } catch { /* 初期値で続行 */ }
+  let opt = { humans: 1, level: 1, size: 13, grid: 807, qmode: -1, goal: 5, hllay: 0, rvsize: 8, rvturn: 0, brsize: 5, mzsize: 7, splv: 0, hdn: 15, mmsize: 1 }; // grid 807 = 8×7
+  try { opt = { ...opt, ...JSON.parse(localStorage.getItem('banasobi') || '{}') }; if (opt.v !== 2) Object.assign(opt, { v: 2, grid: 807 }); if (opt.goal !== 3) opt.goal = 5; if (!(opt.mmsize >= 0 && opt.mmsize <= 2)) opt.mmsize = 1; } catch { /* 初期値で続行 */ }
 
   const seg = (key, title, items, now = opt[key], cls = '') => `<fieldset><legend>${title}</legend><div class="seg ${cls}">${items.map(([v, t]) =>
     `<label><input type="radio" name="${key}" value="${v}" ${now === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>`;
@@ -356,7 +362,7 @@
     drawSetup();
   }
 
-  // ---- 画面の切り替え（#four, #gomoku, #cups, #quick, #reversi, #bridge, #maze, #spot, #hide, #hilo） ----
+  // ---- 画面の切り替え（#four, #gomoku, #cups, #quick, #reversi, #bridge, #maze, #spot, #hide, #memory, #hilo） ----
   $('shelf').innerHTML = Object.entries(GAMES).map(([id, g]) => {
     const [w, h, s = ''] = g.demo || [];
     const stones = [...s.matchAll(/(\d+)([rb])/g)].map(m => [+m[1], m[2] === 'r' ? 0 : 1]);
